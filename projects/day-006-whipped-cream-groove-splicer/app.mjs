@@ -1,0 +1,3 @@
+export function calculateGroovePitch(trackIndex, bpm) { if (typeof trackIndex !== 'number' || typeof bpm !== 'number') { throw new Error('Invalid parameters'); } const baseWidth = 1.4; return parseFloat((baseWidth + (trackIndex * 0.3) + (bpm / 200)).toFixed(2)); }
+export function generateCreamParticle(seed) { const val = Math.sin(seed) * 10000; const x = Math.floor((val - Math.floor(val)) * 300); const y = Math.floor(((val * 1.5) - Math.floor(val * 1.5)) * 300); return { x, y, radius: 4 + (seed % 6) }; }
+export function simulateStylusPressure(rpm, slipFactor) { if (rpm <= 0) return 0; return parseFloat((2.5 * (rpm / 33.3) * (1 - slipFactor)).toFixed(2)); }
