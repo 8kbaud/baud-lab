@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Winsor & Newton Cotman Watercolor Tin</title>
+<style>
+  body { font-family: monospace; background: #222; color: #eee; margin: 0; padding: 20px; }
+  h1 { color: #f4d03f; }
+  .tin { background: #333; border: 4px solid #555; padding: 15px; border-radius: 8px; max-width: 700px; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .pan { background: #111; border: 2px solid #777; padding: 10px; text-align: center; cursor: pointer; border-radius: 4px; }
+  .pan:hover { border-color: #f4d03f; }
+  .swatch { width: 30px; height: 30px; margin: 0 auto 5px; border-radius: 50%; border: 1px solid #fff; }
+  canvas { background: #fff; border: 2px solid #555; display: block; margin-top: 10px; }
+  .controls { margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>Winsor & Newton Cotman Watercolor Tin</h1>
+<p>Select two pans to mix on the wet-on-wet mixing surface below.</p>
+<div class="tin">
+  <h3>Cotman Metal Pocket Box (12 Pans)</h3>
+  <div class="grid" id="panGrid"></div>
+</div>
+<div class="tin">
+  <h3>Mixing Surface</h3>
+  <div class="controls">
+    <span id="status">Selected: None</span>
+    <button onclick="clearCanvas()">Rinse Brush</button>
+  </div>
+  <canvas id="mixCanvas" width="660" height="200"></canvas>
+</div>
+<script type="module">
+  import { COTMAN_PALETTE, blendPigments } from './watercolor.js';
+  
+  let selectedPan = null;
+  const grid = document.getElementById('panGrid');
+  const status = document.getElementById('status');
+  const canvas = document.getElementById('mixCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f8f8f8';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  COTMAN_PALETTE.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'pan';
+    div.innerHTML = `<div class="swatch" style="background: ${p.hex}"></div><small>${p.name}</small>`;
+    div.onclick = () => {
+      if (!selectedPan) {
+        selectedPan = p;
+        status.innerText = `Selected: ${p.name}. Click another to mix.`;
+      } else {
+        const mixedHex = blendPigments(selectedPan.hex, p.hex, 0.5);
+        status.innerText = `Mixed ${selectedPan.name} + ${p.name}`;
+        ctx.fillStyle = mixedHex;
+        ctx.beginPath();
+        ctx.arc(Math.random() * 500 + 80, Math.random() * 120 + 40, 35, 0, Math.PI * 2);
+        ctx.fill();
+        selectedPan = null;
+      }
+    };
+    grid.appendChild(div);
+  });
+  
+  window.clearCanvas = () => {
+    ctx.fillStyle = '#f8f8f8';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    selectedPan = null;
+    status.innerText = 'Selected: None';
+  };
+</script>
+</body>
+</html>
