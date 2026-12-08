@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cinerama Panorama Reel</title>
+<style>
+:root {
+  --bg: #0b1020;
+  --panel: #131d35;
+  --amber: #f59e0b;
+  --cyan: #38bdf8;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+header {
+  text-align: center;
+  margin-bottom: 2rem;
+  max-width: 700px;
+}
+h1 {
+  font-size: 2.2rem;
+  color: var(--amber);
+  margin-bottom: 0.5rem;
+  letter-spacing: 0.05em;
+}
+p.subtitle {
+  color: var(--muted);
+  font-size: 1rem;
+}
+.cinerama-theater {
+  width: 100%;
+  max-width: 1000px;
+  background: var(--panel);
+  border: 2px solid #1e293b;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.5);
+  margin-bottom: 2rem;
+}
+.screen-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  background: #000;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  border: 1px solid #334155;
+}
+.panel-strip {
+  height: 240px;
+  background: #111;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.panel-strip canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.panel-label {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--cyan);
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+.controls {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+button {
+  background: var(--amber);
+  color: #000;
+  border: none;
+  padding: 0.6rem 1.2rem;
+  font-weight: bold;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+button:hover { opacity: 0.9; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  width: 100%;
+  max-width: 1000px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid #1e293b;
+  padding: 1.25rem;
+  border-radius: 8px;
+}
+.card h3 {
+  color: var(--cyan);
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+.card p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cinerama Panorama Reel</h1>
+  <p class="subtitle">Exploring the 1957 wide-screen visual mechanics of 'Search for Paradise' (Otto Lang & Lowell Thomas)</p>
+</header>
+
+<div class="cinerama-theater">
+  <div class="screen-container">
+    <div class="panel-strip">
+      <canvas id="leftPanel"></canvas>
+      <span class="panel-label">LEFT STRIP</span>
+    </div>
+    <div class="panel-strip">
+      <canvas id="centerPanel"></canvas>
+      <span class="panel-label">CENTER STRIP</span>
+    </div>
+    <div class="panel-strip">
+      <canvas id="rightPanel"></canvas>
+      <span class="panel-label">RIGHT STRIP</span>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="playToggle">Pause Projection</button>
+    <button id="shiftPreset">Cycle Panorama Vistas</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="card">
+    <h3>Triple-Strip Sync</h3>
+    <p>Cinerama used three synchronized 35mm cameras and projectors to achieve an expansive 2.59:1 ultra-wide aspect ratio.</p>
+  </div>
+  <div class="card">
+    <h3>1957 Production</h3>
+    <p>Directed by Otto Lang, 'Search for Paradise' captured majestic Himalayan vistas and global sanctuaries with immersive audio.</p>
+  </div>
+  <div class="card">
+    <h3>Baud's Den Workbench</h3>
+    <p>Built as an interactive canvas demonstration honoring mid-century wide-screen optical engineering.</p>
+  </div>
+</div>
+
+<script type="module">
+  import { getPanoramaData } from './app.mjs';
+
+  let isPlaying = true;
+  let vistaIndex = 0;
+  let animFrame;
+  let angle = 0;
+
+  const leftCanvas = document.getElementById('leftPanel');
+  const centerCanvas = document.getElementById('centerPanel');
+  const rightCanvas = document.getElementById('rightPanel');
+  
+  const lCtx = leftCanvas.getContext('2d');
+  const cCtx = centerCanvas.getContext('2d');
+  const rCtx = rightCanvas.getContext('2d');
+
+  function resizeCanvases() {
+    [leftCanvas, centerCanvas, rightCanvas].forEach(c => {
+      c.width = c.parentElement.clientWidth;
+      c.height = c.parentElement.clientHeight;
+    });
+  }
+  window.addEventListener('resize', resizeCanvases);
+  resizeCanvases();
+
+  function drawScene() {
+    const vistas = getPanoramaData();
+    const currentVista = vistas[vistaIndex % vistas.length];
+
+    if (isPlaying) {
+      angle += 0.005;
+    }
+
+    renderPanel(lCtx, leftCanvas, currentVista, angle - 0.3, "Left");
+    renderPanel(cCtx, centerCanvas, currentVista, angle, "Center");
+    renderPanel(rCtx, rightCanvas, currentVista, angle + 0.3, "Right");
+
+    if (isPlaying) {
+      animFrame = requestAnimationFrame(drawScene);
+    }
+  }
+
+  function renderPanel(ctx, canvas, vista, panAngle, tag) {
+    ctx.fillStyle = vista.skyColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = vista.mountainColor;
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height);
+    
+    const points = 6;
+    for (let i = 0; i <= points; i++) {
+      const x = (i / points) * canvas.width;
+      const offset = Math.sin(panAngle + i * 1.2) * 40;
+      const y = (canvas.height * 0.5) + offset;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineTo(canvas.width, canvas.height);
+    ctx.lineTo(0, canvas.height);
+    ctx.fill();
+
+    ctx.fillStyle = vista.accentColor;
+    ctx.beginPath();
+    const sunX = canvas.width / 2 + Math.cos(panAngle) * 50;
+    const sunY = canvas.height * 0.45;
+    ctx.arc(sunX, sunY, 25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  document.getElementById('playToggle').addEventListener('click', (e) => {
+    isPlaying = !isPlaying;
+    e.target.textContent = isPlaying ? 'Pause Projection' : 'Resume Projection';
+    if (isPlaying) drawScene();
+  });
+
+  document.getElementById('shiftPreset').addEventListener('click', () => {
+    vistaIndex++;
+    if (!isPlaying) drawScene();
+  });
+
+  drawScene();
+</script>
+</body>
+</html>
