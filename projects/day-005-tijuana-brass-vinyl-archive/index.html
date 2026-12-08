@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tijuana Brass Vinyl Archive</title>
+<style>
+body { background: #0b1020; color: #f8fafc; font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+h1 { color: #f59e0b; margin-bottom: 5px; font-size: 1.8rem; text-transform: uppercase; letter-spacing: 2px; }
+.subtitle { color: #38bdf8; font-size: 0.9rem; margin-bottom: 20px; }
+.container { display: grid; grid-template-columns: 320px 1fr; gap: 20px; max-width: 900px; width: 100%; background: #131c31; padding: 20px; border-radius: 12px; border: 1px solid #1e293b; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); }
+.panel { display: flex; flex-direction: column; gap: 15px; }
+.turntable-box { display: flex; flex-direction: column; align-items: center; background: #090d16; padding: 20px; border-radius: 8px; border: 1px solid #1e293b; position: relative; }
+canvas { border-radius: 50%; box-shadow: 0 0 20px rgba(0,0,0,0.8); cursor: pointer; }
+.controls { display: flex; gap: 10px; margin-top: 15px; }
+button { background: #f59e0b; color: #0b1020; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+button:hover { background: #fbbf24; }
+.track-list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+.track-item { background: #1b2640; padding: 10px; border-radius: 6px; border-left: 4px solid #38bdf8; cursor: pointer; font-size: 0.9rem; }
+.track-item.active { border-left-color: #f59e0b; background: #223055; }
+.log-box { background: #090d16; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.8rem; color: #38bdf8; min-height: 60px; max-height: 100px; overflow-y: auto; border: 1px solid #1e293b; }
+</style>
+</head>
+<body>
+<h1>Whipped Cream & Other Delights</h1>
+<div class="subtitle">1965 Herb Alpert & The Tijuana Brass • Peter Whorf Archive Edition</div>
+<div class="container">
+<div class="panel">
+<h3>Track Selection</h3>
+<div class="track-list" id="trackList"></div>
+<h3>Studio Log</h3>
+<div class="log-box" id="logBox">System initialized. Turntable ready at 33 1/3 RPM.</div>
+</div>
+<div class="panel">
+<div class="turntable-box">
+<canvas id="vinylCanvas" width="280" height="280"></canvas>
+<div class="controls">
+<button id="playBtn">Play / Stop</button>
+<button id="creamBtn">Toggle Practical Shaving Cream Mode</button>
+</div>
+</div>
+</div>
+</div>
+<script type="module">
+import { catalog, calculateGrooveWidth, simulateAudioTone } from './app.mjs';
+let isPlaying = false;
+let angle = 0;
+let creamMode = false;
+let currentTrack = catalog[0];
+const canvas = document.getElementById('vinylCanvas');
+const ctx = canvas.getContext('2d');
+const logBox = document.getElementById('logBox');
+
+function log(msg) {
+  logBox.innerHTML += `<br>> ${msg}`;
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+function renderTrackList() {
+  const list = document.getElementById('trackList');
+  list.innerHTML = '';
+  catalog.forEach((t, i) => {
+    const div = document.createElement('div');
+    div.className = `track-item ${t.id === currentTrack.id ? 'active' : ''}`;
+    div.innerText = `${i+1}. ${t.title} (${t.duration}) - ${t.style}`;
+    div.onclick = () => {
+      currentTrack = t;
+      log(`Loaded track: ${t.title}`);
+      renderTrackList();
+    };
+    list.appendChild(div);
+  });
+}
+
+function drawVinyl() {
+  ctx.clearRect(0, 0, 280, 280);
+  ctx.save();
+  ctx.translate(140, 140);
+  ctx.rotate(angle);
+
+  // Vinyl Base
+  ctx.beginPath();
+  ctx.arc(0, 0, 135, 0, Math.PI * 2);
+  ctx.fillStyle = '#111';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#222';
+  ctx.stroke();
+
+  // Grooves
+  ctx.lineWidth = 1;
+  for (let r = 50; r < 130; r += calculateGrooveWidth(r)) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#2228';
+    ctx.stroke();
+  }
+
+  // Center Label (A&M Records 1965 vibe)
+  ctx.beginPath();
+  ctx.arc(0, 0, 45, 0, Math.PI * 2);
+  ctx.fillStyle = creamMode ? '#fffbeb' : '#b45309';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#0b1020';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function animate() {
+  if (isPlaying) {
+    angle += 0.03;
+  }
+  drawVinyl();
+  requestAnimationFrame(animate);
+}
+
+document.getElementById('playBtn').onclick = () => {
+  isPlaying = !isPlaying;
+  log(isPlaying ? `Playing ${currentTrack.title} (${currentTrack.bpm} BPM)` : 'Turntable stopped.');
+  simulateAudioTone(currentTrack.bpm, isPlaying);
+};
+
+document.getElementById('creamBtn').onclick = () => {
+  creamMode = !creamMode;
+  log(creamMode ? 'Peter Whorf Art Direction: Shaving cream stand-in mode active.' : 'Standard vinyl label mode active.');
+};
+
+renderTrackList();
+animate();
+</script>
+</body>
+</html>
