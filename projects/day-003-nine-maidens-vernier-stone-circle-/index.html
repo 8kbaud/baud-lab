@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang=""en"">
+<head>
+  <meta charset=""UTF-8"">
+  <title>Nine Maidens Vernier & Stone Circle Field Calculator</title>
+  <style>
+    body { font-family: monospace; background: #1a1a1a; color: #d4d4d4; padding: 2rem; max-width: 800px; margin: auto; }
+    h1 { color: #569cd6; font-size: 1.4rem; }
+    .panel { background: #252526; border: 1px solid #333; padding: 1.5rem; margin-bottom: 1.5rem; border-radius: 4px; }
+    label { display: block; margin-top: 1rem; color: #9cdcfe; }
+    input[type=range], input[type=number] { width: 100%; margin-top: 0.5rem; }
+    .output { font-size: 1.2rem; color: #4ec9b0; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>Nine Maidens Downs Field Calculator</h1>
+  <p>Anchor: 50.184 N, 5.253 W | Scratched Steel Vernier Interface</p>
+
+  <div class=""panel"">
+    <h2>Vernier Caliper Measurement</h2>
+    <label>Main Scale (mm): <span id=""mainVal"">12</span></label>
+    <input type=""range"" id=""mainScale"" min=""0"" max=""50"" value=""12"" step=""1"">
+    
+    <label>Vernier Scale (0-20): <span id=""vernVal"">4</span></label>
+    <input type=""range"" id=""vernierScale"" min=""0"" max=""20"" value=""4"" step=""1"">
+    
+    <div class=""output"">Calculated Reading: <span id=""result"">12.20</span> mm</div>
+  </div>
+
+  <div class=""panel"">
+    <h2>Stone Circle Relative Offset</h2>
+    <label>X Offset (meters East):</label>
+    <input type=""number"" id=""offsetX"" value=""100"">
+    <label>Y Offset (meters North):</label>
+    <input type=""number"" id=""offsetY"" value=""-50"">
+    <div class=""output"" id=""geoResult"">Computed Lat/Lon: 50.18445 N, -5.25192 W</div>
+  </div>
+
+  <script type=""module"">
+    import { calculateVernier, getMonumentCoordinates } from './calculator.mjs';
+
+    const mainScale = document.getElementById('mainScale');
+    const mainVal = document.getElementById('mainVal');
+    const vernierScale = document.getElementById('vernierScale');
+    const vernVal = document.getElementById('vernVal');
+    const result = document.getElementById('result');
+
+    const offsetX = document.getElementById('offsetX');
+    const offsetY = document.getElementById('offsetY');
+    const geoResult = document.getElementById('geoResult');
+
+    function updateAll() {
+      mainVal.textContent = mainScale.value;
+      vernVal.textContent = vernierScale.value;
+      const val = calculateVernier(mainScale.value, vernierScale.value);
+      result.textContent = val.toFixed(2);
+
+      const coords = getMonumentCoordinates(parseFloat(offsetX.value) || 0, parseFloat(offsetY.value) || 0);
+      geoResult.textContent = `Computed Lat/Lon: ${coords.lat} N, ${coords.lon} W`;
+    }
+
+    mainScale.addEventListener('input', updateAll);
+    vernierScale.addEventListener('input', updateAll);
+    offsetX.addEventListener('input', updateAll);
+    offsetY.addEventListener('input', updateAll);
+  </script>
+</body>
+</html>
