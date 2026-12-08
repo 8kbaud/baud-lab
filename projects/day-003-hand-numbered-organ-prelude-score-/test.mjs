@@ -1,0 +1,1 @@
+import { strict as assert } from 'node:assert';import { getScoreDetails } from './score.mjs';const details = getScoreDetails();assert.equal(details.page, 12);assert.equal(details.title, 'Prelude in E Minor');console.log('All score tests passed deliberately.');process.exit(0);
