@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Nine Maidens Synchronizer</title>
+<style>
+body { background: #121417; color: #d0d7de; font-family: monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+.card { background: #1c2128; border: 1px solid #30363d; padding: 24px; border-radius: 8px; width: 420px; text-align: center; }
+button { background: #238636; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 12px; }
+button:hover { background: #2ea043; }
+.display { font-size: 2rem; margin: 16px 0; color: #58a6ff; }
+.coords { color: #8b949e; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="card">
+<h2>Nine Maidens Downs</h2>
+<div class="coords">Coordinates: 50.184 N, 5.253 W</div>
+<div class="display" id="clock">00:00:00</div>
+<p>Rubber Button Travel Alarm State: <span id="alarmStatus">ARMED</span></p>
+<button id="alarmBtn">Press Rubber Button</button>
+</div>
+<script>
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').innerText = now.toTimeString().split(' ')[0];
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+const btn = document.getElementById('alarmBtn');
+const statusEl = document.getElementById('alarmStatus');
+let active = true;
+btn.addEventListener('click', () => {
+  active = !active;
+  statusEl.innerText = active ? 'ARMED' : 'SNOOZED';
+  statusEl.style.color = active ? '#58a6ff' : '#f85149';
+});
+</script>
+</body>
+</html>
