@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cassette Deck & Score Annotator</title>
+<style>
+body { background: #1a1816; color: #d4c5b9; font-family: monospace; margin: 0; padding: 2rem; display: flex; flex-direction: column; align-items: center; }
+.container { max-width: 600px; width: 100%; border: 1px solid #4a4038; padding: 2rem; background: #24211e; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+h1 { font-size: 1.2rem; border-bottom: 1px solid #4a4038; padding-bottom: 0.5rem; margin-top: 0; color: #f0e6dc; }
+.deck { background: #151311; border: 1px solid #332d28; padding: 1rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+button { background: #3a322b; color: #f0e6dc; border: 1px solid #5a4e44; padding: 0.5rem 1rem; cursor: pointer; font-family: monospace; }
+button:hover { background: #4a4038; }
+textarea { width: 100%; height: 120px; background: #151311; color: #d4c5b9; border: 1px solid #332d28; padding: 0.75rem; font-family: monospace; resize: vertical; box-sizing: border-box; }
+.status { font-size: 0.85rem; color: #8a7a6c; margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>[CASSETTE DECK // OP. 24]</h1>
+  <p class="status">Object: Scuffed sleeve classical cassette tape. Analog wear simulation active.</p>
+  <div class="deck">
+    <div>
+      <div id="tape-state">Stopped</div>
+      <div style="font-size:0.8rem; color:#8a7a6c;">Adagio in F Minor (Worn Tape)</div>
+    </div>
+    <button id="play-btn" onclick="togglePlay()">Play Tape</button>
+  </div>
+  <h2>Score Marginalia</h2>
+  <textarea id="notes" placeholder="Record tempo markings or reflections on tape hiss...">Adagio sostenuto. The ribbon carries a slight flutter near measure 42.</textarea>
+  <div class="status" id="save-status">Notes remain local and unhurried.</div>
+</div>
+<script>
+let audioCtx = null;
+let oscillator = null;
+let gainNode = null;
+let isPlaying = false;
+
+function togglePlay() {
+  if (!isPlaying) {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    oscillator = audioCtx.createOscillator();
+    gainNode = audioCtx.createGain();
+    
+    // Warm, low classical cello drone simulation
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(110, audioCtx.currentTime); // A2
+    
+    // Gentle flutter
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo.frequency.setValueAtTime(0.5, audioCtx.currentTime);
+    lfoGain.gain.setValueAtTime(1.5, audioCtx.currentTime);
+    lfo.connect(oscillator.frequency);
+    lfo.start();
+
+    gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    oscillator.start();
+    
+    isPlaying = true;
+    document.getElementById('play-btn').innerText = 'Stop Tape';
+    document.getElementById('tape-state').innerText = 'Playing (Analog Flutter)';
+  } else {
+    if (oscillator) {
+      oscillator.stop();
+      oscillator.disconnect();
+    }
+    isPlaying = false;
+    document.getElementById('play-btn').innerText = 'Play Tape';
+    document.getElementById('tape-state').innerText = 'Stopped';
+  }
+}
+
+const notesArea = document.getElementById('notes');
+notesArea.addEventListener('input', () => {
+  document.getElementById('save-status').innerText = 'Note inscribed at ' + new Date().toLocaleTimeString();
+});
+</script>
+</body>
+</html>
