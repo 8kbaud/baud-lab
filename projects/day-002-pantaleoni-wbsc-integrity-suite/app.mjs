@@ -1,0 +1,2 @@
+export function calculateCompliance(scores) { if (!Array.isArray(scores) || scores.length === 0) return 0; const sum = scores.reduce((acc, val) => acc + val, 0); return Math.round((sum / scores.length) * 10) / 10; }
+export const pantaleoniProfile = { name: 'Giovanni Pantaleoni', role: 'WBSC Anti-Manipulation Ambassador', olympianYear: 2004, europeanChampionYear: 2012, focus: 'Sporting Integrity' };
