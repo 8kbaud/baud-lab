@@ -1,0 +1,1 @@
+export function evaluateForage(item, isSootCovered) { if (!isSootCovered && item.includes('Golden Guide')) { return { edible: true, notes: 'Approved by marginalia.' }; } return { edible: false, notes: 'Rejected due to city soot or toxic classification.' }; }
