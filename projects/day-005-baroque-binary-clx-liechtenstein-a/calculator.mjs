@@ -1,0 +1,1 @@
+export function computeModel(density, span, tier) { const load = density * Math.pow(span, 1.8) * (1 + 0.15 * tier); const latency = 75000 / tier; return { load: parseFloat(load.toFixed(2)), latency: parseFloat(latency.toFixed(2)), modelValid: true }; }
