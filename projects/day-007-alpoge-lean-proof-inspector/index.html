@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Alpoge Lean Proof Inspector</title>
+<style>
+  body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 2rem; }
+  h1 { color: #f59e0b; }
+  .card { background: #1e293b; border: 1px solid #334155; padding: 1.5rem; margin-bottom: 1rem; border-radius: 8px; }
+  button { background: #38bdf8; color: #0f172a; border: none; padding: 0.5rem 1rem; font-weight: bold; cursor: pointer; border-radius: 4px; }
+  button:hover { background: #0ea5e9; }
+  .sorry { color: #f43f5e; }
+  .verified { color: #10b981; }
+</style>
+</head>
+<body>
+<h1>Alpoge Lean 4 Proof Inspector</h1>
+<p>Inspecting Levent Alp&ouml;ge's 41 statement files for abc and Vojta conjectures.</p>
+<div class="card">
+  <h3>Repository Verification Status</h3>
+  <button id="runCheck">Scan Statement Files</button>
+  <div id="results" style="margin-top: 1rem;"></div>
+</div>
+<script type="module">
+  import { parseLeanStatements, SAMPLE_FILES } from './app.mjs';
+  document.getElementById('runCheck').addEventListener('click', () => {
+    const res = parseLeanStatements(SAMPLE_FILES);
+    const html = res.map(r => `<div style="margin:0.5rem 0;"><strong>${r.name}</strong>: <span class="${r.hasSorry ? 'sorry' : 'verified'}">${r.status}</span> (Theorems: ${r.theorems}, Axioms: ${r.axioms})</div>`).join('');
+    document.getElementById('results').innerHTML = html;
+  });
+</script>
+</body>
+</html>
