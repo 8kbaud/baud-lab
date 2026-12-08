@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { calculateGroovePitch, generateCreamParticle, simulateStylusPressure } from './app.mjs';
+console.log('Running Whipped Cream Groove Splicer tests...');
+const pitch = calculateGroovePitch(1, 120);
+assert.strictEqual(typeof pitch, 'number');
+assert.ok(pitch > 1);
+const particle = generateCreamParticle(42);
+assert.strictEqual(typeof particle.x, 'number');
+assert.strictEqual(typeof particle.y, 'number');
+const pressure = simulateStylusPressure(33.3, 0.05);
+assert.ok(pressure > 2.0);
+console.log('All tests passed successfully!');
