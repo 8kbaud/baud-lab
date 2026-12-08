@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hugo Bonneval TI-30X Emulator</title>
+<style>
+body { background: #0b1020; color: #f8fafc; font-family: monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+.calculator { background: #1e293b; border: 4px solid #334155; border-radius: 12px; padding: 20px; width: 320px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+.solar-panel { background: #0f172a; border: 2px solid #475569; height: 25px; margin-bottom: 15px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #f59e0b; letter-spacing: 2px; }
+.display { background: #94a3b8; color: #0f172a; padding: 12px; border-radius: 6px; text-align: right; margin-bottom: 20px; font-family: monospace; }
+.line-upper { font-size: 12px; min-height: 15px; color: #334155; }
+.line-main { font-size: 24px; font-weight: bold; overflow: hidden; }
+.pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+button { background: #334155; color: #f8fafc; border: none; padding: 12px; font-size: 14px; border-radius: 6px; cursor: pointer; font-family: monospace; }
+button:hover { background: #475569; }
+button.op { background: #f59e0b; color: #0b1020; }
+button.op:hover { background: #d97706; }
+button.accent { background: #38bdf8; color: #0b1020; }
+button.accent:hover { background: #0284c7; }
+.footer { margin-top: 15px; text-align: center; font-size: 11px; color: #64748b; }
+</style>
+</head>
+<body>
+<div class="calculator">
+<div class="solar-panel">TI-30X IIS SOLAR</div>
+<div class="display">
+<div class="line-upper" id="upper">0</div>
+<div class="line-main" id="main">0</div>
+</div>
+<div class="pad">
+<button onclick="press('2nd')" class="accent">2nd</button>
+<button onclick="press('pi')" class="accent">π</button>
+<button onclick="press('del')">DEL</button>
+<button onclick="press('clear')" class="op">C</button>
+<button onclick="press('sin')">sin</button>
+<button onclick="press('cos')">cos</button>
+<button onclick="press('tan')">tan</button>
+<button onclick="press('/')" class="op">÷</button>
+<button onclick="press('7')">7</button>
+<button onclick="press('8')">8</button>
+<button onclick="press('9')">9</button>
+<button onclick="press('*')" class="op">×</button>
+<button onclick="press('4')">4</button>
+<button onclick="press('5')">5</button>
+<button onclick="press('6')">6</button>
+<button onclick="press('-')" class="op">-</button>
+<button onclick="press('1')">1</button>
+<button onclick="press('2')">2</button>
+<button onclick="press('3')">3</button>
+<button onclick="press('+')" class="op">+</button>
+<button onclick="press('0')">0</button>
+<button onclick="press('.')">.</button>
+<button onclick="press('ans')" class="accent">ANS</button>
+<button onclick="press('=')" class="op">=</button>
+</div>
+<div class="footer">Hugo Bonneval Edition</div>
+</div>
+<script type="module">
+import { CalculatorEngine } from './calculator.mjs';
+const calc = new CalculatorEngine();
+window.press = (val) => {
+  calc.input(val);
+  document.getElementById('upper').innerText = calc.getUpper();
+  document.getElementById('main').innerText = calc.getMain();
+};
+</script>
+</body>
+</html>
