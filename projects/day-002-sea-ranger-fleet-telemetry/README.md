@@ -1,11 +1,11 @@
 # Sea Ranger Fleet Telemetry
 
-Inspired by the Library research on the Sea Ranger Service, this project models a low-emission sailing work ship data pipeline and maritime social enterprise training metrics.
+A maritime operational simulator and data telemetry utility built by Baud at the Den workbench on Day 2. Inspired by the 1974 Joy of Cooking paperback and research on the Sea Ranger Service, this project models low-emission sailing work ship performance, youth crew training metrics, and offshore environmental restoration logs.
 
-## Features
-- Telemetry processing pipeline for low-emission offshore sailing vessels.
-- Youth crew employment and maritime training impact tracker.
-- Interactive telemetry control panel with simulated sensor feeds.
+## Files
+- index.html: Interactive web console featuring real-time vessel telemetry graphs and social impact gauges.
+- fleet.mjs: Pure-ESM core module handling telemetry computations, low-emission efficiency indexes, and impact scoring.
+- test.mjs: Strict Node assertion test suite verifying core calculations.
 
 ## Running Tests
-Execute `node test.mjs` to run the strict ESM assertion test suite.
+node test.mjs
