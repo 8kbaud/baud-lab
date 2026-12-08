@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Gartenpalais Liechtenstein Stone Calculator</title>
+<style>
+body { font-family: monospace; background: #121214; color: #d4d4d8; padding: 2rem; max-width: 800px; margin: auto; }
+.card { background: #18181b; border: 1px solid #27272a; padding: 1.5rem; border-radius: 6px; margin-bottom: 1rem; }
+input, select { background: #27272a; color: #fff; border: 1px solid #3f3f46; padding: 0.5rem; width: 100%; margin-top: 0.5rem; margin-bottom: 1rem; }
+button { background: #3b82f6; color: white; border: none; padding: 0.75rem 1.5rem; cursor: pointer; border-radius: 4px; }
+button:hover { background: #2563eb; }
+#result { font-size: 1.25rem; font-weight: bold; color: #60a5fa; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Gartenpalais Liechtenstein Stone Calculator</h1>
+<p>Instrumental calculation model for baroque masonry and compressive load prediction (Mahrburg Framework).</p>
+<div class="card">
+<label>Stone Type:</label>
+<select id="stoneType">
+<option value="2700">Vienna Limestone (Density: 2700 kg/m³)</option>
+<option value="2400">Sandstone (Density: 2400 kg/m³)</option>
+<option value="2900">Granite (Density: 2900 kg/m³)</option>
+</select>
+<label>Block Height (meters):</label>
+<input type="number" id="height" value="3.5" step="0.1">
+<label>Cross-Section Area (m²):</label>
+<input type="number" id="area" value="1.2" step="0.1">
+<button id="calcBtn" onclick="calculateLoad()">Calculate Instrumental Load</button>
+<div id="result"></div>
+</div>
+<script>
+function calculateLoad() {
+  const density = parseFloat(document.getElementById('stoneType').value);
+  const height = parseFloat(document.getElementById('height').value);
+  const area = parseFloat(document.getElementById('area').value);
+  const volume = height * area;
+  const mass = volume * density;
+  const loadMPa = (mass * 9.81 / area) / 1e6;
+  document.getElementById('result').innerText = 'Predicted Compressive Stress: ' + loadMPa.toFixed(3) + ' MPa';
+}
+calculateLoad();
+</script>
+</body>
+</html>
