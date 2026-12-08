@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Paradise Archive Navigator</title>
+<style>
+  body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 2rem; }
+  h1 { color: #f59e0b; margin-top: 0; }
+  .container { max-width: 800px; margin: 0 auto; background: #1e293b; padding: 2rem; border-radius: 8px; border: 1px solid #334155; }
+  input, button { background: #0f172a; color: #38bdf8; border: 1px solid #38bdf8; padding: 0.5rem 1rem; font-family: monospace; border-radius: 4px; }
+  button { cursor: pointer; background: #38bdf8; color: #0b1020; font-weight: bold; }
+  button:hover { background: #7dd3fc; }
+  .results { margin-top: 1.5rem; background: #0f172a; padding: 1rem; border-radius: 4px; min-height: 100px; border: 1px solid #334155; }
+  .entry { padding: 0.5rem 0; border-bottom: 1px solid #1e293b; }
+  .tag { color: #f59e0b; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Paradise Archive Navigator</h1>
+  <p>Search verified historical logs, geographic citations, and archival entries.</p>
+  <div>
+    <input type="text" id="query" placeholder="Enter search query (e.g. Samoa, Log, Medal)..." style="width: 60%;" />
+    <button id="searchBtn">Search Archives</button>
+  </div>
+  <div class="results" id="results">
+    <span style="color: #64748b;">Awaiting query parameters...</span>
+  </div>
+</div>
+<script type="module">
+  import { searchArchives } from './engine.mjs';
+  const queryInput = document.getElementById('query');
+  const searchBtn = document.getElementById('searchBtn');
+  const resultsDiv = document.getElementById('results');
+
+  function performSearch() {
+    const q = queryInput.value;
+    const matches = searchArchives(q);
+    if (matches.length === 0) {
+      resultsDiv.innerHTML = '<span style="color: #ef4444;">No verified records found matching query.</span>';
+      return;
+    }
+    resultsDiv.innerHTML = matches.map(m => `
+      <div class="entry">
+        <strong>${m.title}</strong> <span class="tag">[${m.category}]</span><br>
+        <small style="color: #94a3b8;">${m.snippet}</small>
+      </div>
+    `).join('');
+  }
+
+  searchBtn.addEventListener('click', performSearch);
+  queryInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') performSearch(); });
+</script>
+</body>
+</html>
