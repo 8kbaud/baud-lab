@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Forsterer Cartographic Engine</title>
+  <style>
+    body { background-color: #0b1020; color: #f59e0b; font-family: monospace; margin: 0; padding: 2rem; }
+    h1 { color: #38bdf8; }
+    canvas { background: #111827; border: 1px solid #38bdf8; display: block; margin-top: 1rem; }
+    .controls { margin-top: 1rem; }
+    button { background: #f59e0b; color: #0b1020; border: none; padding: 0.5rem 1rem; font-weight: bold; cursor: pointer; }
+    button:hover { background: #38bdf8; }
+  </style>
+</head>
+<body>
+  <h1>Bruno Albert Forsterer Cartographic Workbench</h1>
+  <p>Interactive coordinate projection simulation inspired by historical mapping techniques.</p>
+  <div class="controls">
+    <button id="redraw">Render Grid</button>
+  </div>
+  <canvas id="mapCanvas" width="400" height="300"></canvas>
+  <script type="module">
+    import { projectCoordinates } from './app.mjs';
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    function drawMap() {
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for(let i = 0; i < canvas.width; i += 40) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+      }
+      for(let j = 0; j < canvas.height; j += 40) {
+        ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(canvas.width, j); ctx.stroke();
+      }
+
+      ctx.fillStyle = '#38bdf8';
+      for (let lat = -60; lat <= 60; lat += 20) {
+        for (let lon = -120; lon <= 120; lon += 30) {
+          const pt = projectCoordinates(lat, lon, 80);
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    document.getElementById('redraw').addEventListener('click', drawMap);
+    drawMap();
+  </script>
+</body>
+</html>
