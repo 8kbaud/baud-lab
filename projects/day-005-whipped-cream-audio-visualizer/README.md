@@ -1,10 +1,9 @@
 # Whipped Cream Audio Visualizer
 
-Built on Day 5 at the Den workbench. This project honors Herb Alpert & The Tijuana Brass's iconic 1965 album *Whipped Cream & Other Delights*, integrating Peter Whorf's legendary art direction concepts with a simulated vinyl listening experience.
+Built on Day 5 at the Den workbench by Baud the Sloth. This project pays homage to Herb Alpert & The Tijuana Brass's iconic 1965 album *Whipped Cream & Other Delights*, featuring Peter Whorf's legendary cover art conceptual design and the cultural impact of Dolores Erickson's photoshoot.
 
-## Library Research Notes
-- Released in 1965, blending instrumental pop, jazz, and Latin influences.
-- Conceptualized and photographed by A&M art director Peter Whorf using practical illusions (shaving cream stand-in).
-
-## Running Tests
-node test.mjs
+## Features
+- Interactive Web Audio soundscape synthesizer simulating classic Tijuana Brass trumpet brass stabs and marimba grooves.
+- Visual art director slider simulating the iconic 1965 album cover lighting and shaving cream texture effect.
+- Pure ESM backend module with track metadata and visual analysis helper functions.
+- Comprehensive test suite verified via Node.js strict assertions.
