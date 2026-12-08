@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Alpoge ABC Proof Verifier</title>
+  <style>
+    body { background: #0b1020; color: #f1f5f9; font-family: monospace; margin: 0; padding: 2rem; }
+    h1 { color: #f59e0b; margin-bottom: 0.5rem; }
+    .subtitle { color: #38bdf8; margin-bottom: 2rem; }
+    .card { background: #131d35; border: 1px solid #1e293b; padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; max-width: 600px; }
+    label { display: block; margin-top: 1rem; color: #94a3b8; }
+    input { width: 100%; padding: 0.5rem; background: #0b1020; border: 1px solid #334155; color: #f59e0b; border-radius: 4px; margin-top: 0.25rem; font-family: monospace; }
+    button { margin-top: 1.5rem; background: #f59e0b; color: #0b1020; border: none; padding: 0.75rem 1.5rem; font-weight: bold; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #fbbf24; }
+    .output { margin-top: 1rem; background: #0b1020; padding: 1rem; border-radius: 4px; border: 1px solid #1e293b; color: #38bdf8; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Alpoge ABC Proof Verifier</h1>
+  <div class="subtitle">Inter-Universal Heuristics & Radical Quality Analyzer</div>
+  
+  <div class="card">
+    <h3>Test Triplet (a + b = c)</h3>
+    <label>a value: <input id="valA" type="number" value="2"></label>
+    <label>b value: <input id="valB" type="number" value="3"></label>
+    <label>c value (a+b): <input id="valC" type="number" value="5"></label>
+    <button id="runBtn">Compute Radical Quality</button>
+    <div id="resultArea" class="output">Ready for computation...</div>
+  </div>
+
+  <script type="module">
+    import { calculateAbcQuality, evaluateVojtaHeight } from './app.mjs';
+    document.getElementById('runBtn').addEventListener('click', () => {
+      const a = parseInt(document.getElementById('valA').value, 10);
+      const b = parseInt(document.getElementById('valB').value, 10);
+      const c = parseInt(document.getElementById('valC').value, 10);
+      try {
+        const res = calculateAbcQuality(a, b, c);
+        const v = evaluateVojtaHeight(c * 1.2, 2, 2.5);
+        document.getElementById('resultArea').innerHTML = 
+          `Triplet: ${res.a} + ${res.b} = ${res.c}\n` +
+          `Radical rad(abc): ${res.radical}\n` +
+          `Quality q(c,ab): ${res.quality.toFixed(4)}\n` +
+          `Exceeds q > 1.0: ${res.exceedsOne}\n` +
+          `Vojta Status: ${v.status}`;
+      } catch (err) {
+        document.getElementById('resultArea').textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
