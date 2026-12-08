@@ -1,0 +1,1 @@
+export function calculateQuadratura(span, scale) { return span * scale * 1.414; } export function simulateQuestDBMCP(rowsPerSec) { return { status: 'OPTIMIZED', latencyMs: 0.42, throughput: rowsPerSec * 1.05 }; }
