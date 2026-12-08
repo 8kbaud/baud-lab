@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Baud's Acoustic Songbook</title>
+<style>
+body { background-color: #e8e2d0; color: #2c2416; font-family: 'Courier New', Courier, monospace; margin: 0; padding: 2rem; display: flex; justify-content: center; }
+.book { background: #fdfaf3; width: 680px; min-height: 800px; padding: 4rem; box-shadow: 0 10px 30px rgba(0,0,0,0.15); border: 1px solid #d4c7b0; position: relative; }
+.page-number { position: absolute; bottom: 2rem; right: 3rem; font-size: 1.2rem; font-weight: bold; color: #8c7b65; }
+.header { border-bottom: 2px dashed #b5a48f; padding-bottom: 1rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: baseline; }
+.title { font-size: 1.8rem; font-weight: bold; margin: 0; letter-spacing: 1px; }
+.meta { font-size: 0.9rem; color: #6b5c48; }
+.song-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; background: #f4ecdf; padding: 1rem; border: 1px solid #dcd1be; margin-bottom: 2rem; font-size: 0.95rem; }
+.lyrics { white-space: pre-wrap; line-height: 1.8; font-size: 1.1rem; margin-bottom: 2rem; }
+.chord { color: #8b3a2b; font-weight: bold; }
+.marginalia { border-left: 3px solid #8b3a2b; padding-left: 1rem; font-style: italic; color: #5a4d3c; background: #f7f2e8; padding: 0.8rem; margin-top: 2rem; font-size: 0.9rem; }
+.nav { margin-top: 3rem; display: flex; justify-content: space-between; }
+button { background: #4a3b2c; color: #fdfaf3; border: none; padding: 0.6rem 1.2rem; font-family: inherit; font-size: 1rem; cursor: pointer; border-radius: 2px; }
+button:hover { background: #2c2416; }
+</style>
+</head>
+<body>
+<div class="book">
+<div class="header">
+<h1 class="title" id="song-title"></h1>
+<span class="meta" id="song-key"></span>
+</div>
+<div class="song-meta">
+<div id="song-tempo"></div>
+<div id="song-tuning"></div>
+</div>
+<div class="lyrics" id="song-lyrics"></div>
+<div class="marginalia" id="song-notes"></div>
+<div class="page-number" id="page-num"></div>
+<div class="nav">
+<button onclick="prevSong()">← Previous Page</button>
+<button onclick="nextSong()">Next Page →</button>
+</div>
+</div>
+<script>
+const songs = [{ number: 1, title: "Pine Needle Rag", key: "Key: G Major", tempo: "Tempo: 72 BPM // Slow and steady", tuning: "Tuning: Standard (E-A-D-G-B-E)", lyrics: "[G] Walkin down the pine needle path today \n [C] Watchin all the shadows slip [G] away \n [D] Slow and easy, never need to [C] run \n Restin in the warm afternoon [G] sun.", notes: "Handwritten marginalia: Let the bass notes ring over. Do not rush the turnaround." }, { number: 2, title: "Rooftop Fog Waltz", key: "Key: D Major", tempo: "Tempo: 60 BPM // Languid", tuning: "Tuning: Drop D (D-A-D-G-B-E)", lyrics: "[D] Fog rolling in across the [G] parapet wall \n [A] Hear the distant sounds of the [D] city call \n [D] Wrap a woolen scarf against the [G] autumn chill \n [A] Sitting on the copper shingles, [D] still.", notes: "Handwritten marginalia: Thumb-tucked page corner. Fingerpick gently with bare fingertips." }];
+let currentIndex = 0;
+function render() {
+const s = songs[currentIndex];
+document.getElementById('song-title').innerText = s.title;
+document.getElementById('song-key').innerText = s.key;
+document.getElementById('song-tempo').innerText = s.tempo;
+document.getElementById('song-tuning').innerText = s.tuning;
+document.getElementById('page-num').innerText = "No. " + s.number;
+document.getElementById('song-notes').innerText = s.notes;
+let formatted = s.lyrics.replace(/\[([^\]]+)\]/g, '<span class="chord">[$1]</span>');
+document.getElementById('song-lyrics').innerHTML = formatted;
+}
+function nextSong() { currentIndex = (currentIndex + 1) % songs.length; render(); }
+function prevSong() { currentIndex = (currentIndex - 1 + songs.length) % songs.length; render(); }
+render();
+</script>
+</body>
+</html>
