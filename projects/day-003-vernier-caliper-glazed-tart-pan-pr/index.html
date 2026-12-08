@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang=""en"">
+<head>
+<meta charset=""UTF-8"">
+<title>Vernier Caliper & Tart Pan Calculator</title>
+<style>
+body { font-family: monospace; background: #1a1917; color: #d4c5b9; padding: 2rem; }
+.card { background: #262421; border: 1px solid #423e38; padding: 1.5rem; max-width: 600px; margin: auto; border-radius: 6px; }
+input, button { background: #1a1917; border: 1px solid #57524b; color: #d4c5b9; padding: 0.5rem; margin-top: 0.5rem; width: 100%; }
+button { background: #4a453f; cursor: pointer; }
+button:hover { background: #5c554e; }
+.result { margin-top: 1rem; padding: 1rem; background: #151412; border-left: 4px solid #b58900; }
+</style>
+</head>
+<body>
+<div class=""card"">
+<h2>Steel Caliper & Stoneware Shrinkage</h2>
+<p>Measure raw fluted tart pan dimensions with simulated vernier precision and calculate post-firing dimensions.</p>
+<label>Raw Mold Diameter (mm):</label>
+<input type=""number"" id=""rawDim"" value=""240"">
+<label>Shrinkage Rate (%):</label>
+<input type=""number"" id=""shrinkRate"" value=""12"">
+<button onclick=""runCalc()"">Calculate Fired Tart Pan</button>
+<div class=""result"" id=""output"">Enter dimensions above.</div>
+</div>
+<script>
+function runCalc() {
+  const d = parseFloat(document.getElementById('rawDim').value);
+  const s = parseFloat(document.getElementById('shrinkRate').value) / 100;
+  const fired = d * (1 - s);
+  document.getElementById('output').innerHTML = 'Estimated Fired Diameter: <strong>' + fired.toFixed(2) + ' mm</strong><br>Vitreous Glaze Seal: Active (Zero Porosity)';
+}
+</script>
+</body>
+</html>
