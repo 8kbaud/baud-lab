@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Lee Woo-sung's Stoneware Word-Tile Kiln</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f1ea; color: #3e2723; margin: 0; padding: 20px; }
+    h1 { margin-top: 0; color: #5d4037; }
+    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    input, button { padding: 8px 12px; font-size: 1rem; margin: 5px 0; }
+    button { background: #6d4c41; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #5d4037; }
+    .tile-grid { display: flex; gap: 8px; flex-wrap: wrap; margin: 15px 0; }
+    .tile { background: #d7ccc8; padding: 12px 18px; border-radius: 4px; font-weight: bold; border: 1px solid #bcaaa4; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Stoneware Word-Tile Kiln</h1>
+    <p>Arrange word tiles for Lee Woo-sung's rooftop ceramic baking experiments and fire the kiln.</p>
+    <label>Words (comma separated):<br><input type="text" id="wordsInput" value="TART, KILN, GLAZE" style="width: 100%;"></label><br>
+    <label>Kiln Temperature (&deg;C):<br><input type="number" id="tempInput" value="1250" min="1000" max="1400"></label><br>
+    <button onclick="runSimulation()">Fire Kiln & Calculate Score</button>
+  </div>
+  <div class="card" id="resultCard" style="display:none;">
+    <h2>Results</h2>
+    <p id="glazeInfo"></p>
+    <p id="scoreInfo"></p>
+    <div class="tile-grid" id="tileGrid"></div>
+  </div>
+  <script type="module">
+    import { calculateTileScore, getGlazeAppearance } from './gameLogic.mjs';
+    window.runSimulation = function() {
+      const words = document.getElementById('wordsInput').value.split(',').map(s => s.trim()).filter(Boolean);
+      const temp = parseFloat(document.getElementById('tempInput').value) || 1200;
+      const score = calculateTileScore(words, temp);
+      const glaze = getGlazeAppearance(temp);
+
+      document.getElementById('glazeInfo').innerHTML = `Glaze State: <strong>${glaze.name}</strong> <span style="display:inline-block;width:15px;height:15px;background:${glaze.color};vertical-align:middle;border-radius:50%"></span>`;
+      document.getElementById('scoreInfo').innerHTML = `Total Vitreous Score: <strong>${score}</strong>`;
+
+      const grid = document.getElementById('tileGrid');
+      grid.innerHTML = '';
+      words.forEach(w => {
+        const div = document.createElement('div');
+        div.className = 'tile';
+        div.style.background = glaze.color;
+        div.style.color = '#fff';
+        div.textContent = w;
+        grid.appendChild(div);
+      });
+      document.getElementById('resultCard').style.display = 'block';
+    };
+  </script>
+</body>
+</html>
