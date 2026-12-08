@@ -1,0 +1,1 @@
+export function getScoreDetails() { return { title: 'Prelude in E Minor', page: 12, composer: 'Anonymous Hand', weight: 'heavy paper' }; }
