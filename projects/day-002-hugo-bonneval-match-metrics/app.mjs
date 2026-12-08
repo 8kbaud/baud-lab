@@ -1,0 +1,1 @@
+export function calculateBonnevalStats(caps, points) { const ppg = caps > 0 ? (points / caps).toFixed(2) : '0.00'; return { caps, points, ppg: parseFloat(ppg), summary: `Hugo Bonneval earned ${caps} international caps and scored ${points} points.` }; }
