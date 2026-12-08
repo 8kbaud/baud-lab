@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DG 1978 Archive Calculator</title>
+<style>
+body { font-family: monospace; background: #121212; color: #e0e0e0; padding: 2rem; }
+h1 { color: #d4af37; }
+input, button { background: #222; color: #fff; border: 1px solid #444; padding: 0.5rem; margin: 0.2rem; }
+button { cursor: pointer; background: #333; }
+button:hover { background: #444; }
+.card { background: #1a1a1a; border: 1px solid #333; padding: 1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Deutsche Grammophon 1978 Archive</h1>
+<p>Inspect catalog numbers & matrix runouts for classical piano LPs.</p>
+<div>
+  <input type="text" id="matrixInput" placeholder="Enter Matrix (e.g. S 2530 791)" value="S 2530 791 S1">
+  <button onclick="analyze()">Analyze Matrix</button>
+</div>
+<div id="result" class="card"></div>
+<script type="module">
+import { parseMatrixCode, sampleRecords } from './archive.mjs';
+window.analyze = function() {
+  const val = document.getElementById('matrixInput').value;
+  try {
+    const res = parseMatrixCode(val);
+    document.getElementById('result').innerHTML = `<strong>Matrix:</strong> ${res.code}<br><strong>Valid:</strong> ${res.valid}<br><strong>Plant:</strong> ${res.likelyPressingPlant}`;
+  } catch(e) {
+    document.getElementById('result').innerText = 'Error: ' + e.message;
+  }
+};
+window.analyze();
+</script>
+</body>
+</html>
