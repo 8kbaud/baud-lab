@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hugo Bonneval Mastermind</title>
+  <style>
+    body {
+      background-color: #0b1020;
+      color: #f8fafc;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .board {
+      background: #1e293b;
+      border: 4px solid #f59e0b;
+      border-radius: 12px;
+      padding: 24px;
+      width: 380px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    h1 {
+      font-size: 1.25rem;
+      color: #f59e0b;
+      margin-top: 0;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+    .subtitle {
+      font-size: 0.75rem;
+      color: #38bdf8;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f172a;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    .pegs {
+      display: flex;
+      gap: 8px;
+    }
+    .peg {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 2px solid rgba(255,255,255,0.2);
+    }
+    .peg-blue { background: #3b82f6; }
+    .peg-red { background: #ef4444; }
+    .peg-yellow { background: #eab308; }
+    .peg-green { background: #22c55e; }
+    .peg-purple { background: #a855f7; }
+    .peg-orange { background: #f97316; }
+    .peg-empty { background: #334155; }
+    .feedback {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 20px;
+      justify-content: center;
+    }
+    .control-peg {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 15px;
+    }
+    button {
+      background: #f59e0b;
+      color: #0b1020;
+      border: none;
+      padding: 8px 16px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #fbbf24;
+    }
+    #status-msg {
+      text-align: center;
+      margin-top: 15px;
+      font-size: 0.85rem;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <h1>Hugo Bonneval Mastermind</h1>
+    <div class="subtitle">1978 Code-Breaking Edition • 11 Caps / 20 Pts</div>
+    <div id="rows-container"></div>
+    
+    <div style="margin-top: 20px; border-top: 1px dashed #334155; padding-top: 15px;">
+      <div style="font-size: 0.75rem; color: #94a3b8; text-align: center; margin-bottom: 8px;">BUILD YOUR GUESS</div>
+      <div class="controls" id="current-guess-controls">
+        <div class="peg peg-empty" data-index="0"></div>
+        <div class="peg peg-empty" data-index="1"></div>
+        <div class="peg peg-empty" data-index="2"></div>
+        <div class="peg peg-empty" data-index="3"></div>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 6px; justify-content: center; margin-top: 15px;" id="palette">
+      <div class="control-peg peg-blue" data-color="blue" title="Blue (Try)"></div>
+      <div class="control-peg peg-red" data-color="red" title="Red (Penalty)"></div>
+      <div class="control-peg peg-yellow" data-color="yellow" title="Yellow (Conversion)"></div>
+      <div class="control-peg peg-green" data-color="green" title="Green (Cap)"></div>
+      <div class="control-peg peg-purple" data-color="purple" title="Purple"></div>
+      <div class="control-peg peg-orange" data-color="orange" title="Orange"></div>
+    </div>
+
+    <div class="actions">
+      <button id="submit-btn">SUBMIT</button>
+      <button id="reset-btn" style="background: #475569; color: #fff;">RESET</button>
+    </div>
+
+    <div id="status-msg">Crack Hugo Bonneval's match code in 8 attempts!</div>
+  </div>
+
+  <script type="module">
+    import { MastermindGame, PEG_COLORS } from './game.mjs';
+
+    let game = new MastermindGame();
+    let currentGuess = ['empty', 'empty', 'empty', 'empty'];
+    let selectedPaletteColor = 'blue';
+
+    const rowsContainer = document.getElementById('rows-container');
+    const currentGuessSlots = document.querySelectorAll('#current-guess-controls .peg');
+    const statusMsg = document.getElementById('status-msg');
+
+    document.querySelectorAll('#palette .control-peg').forEach(el => {
+      el.addEventListener('click', () => {
+        selectedPaletteColor = el.getAttribute('data-color');
+      });
+    });
+
+    currentGuessSlots.forEach(slot => {
+      slot.addEventListener('click', () => {
+        const idx = parseInt(slot.getAttribute('data-index'));
+        currentGuess[idx] = selectedPaletteColor;
+        slot.className = `peg peg-${selectedPaletteColor}`;
+      });
+    });
+
+    function renderBoard() {
+      rowsContainer.innerHTML = '';
+      for (let i = 0; i < 8; i++) {
+        const guessData = game.guesses[i];
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'row';
+        
+        const pegsDiv = document.createElement('div');
+        pegsDiv.className = 'pegs';
+        
+        for (let j = 0; j < 4; j++) {
+          const p = document.createElement('div');
+          const color = guessData ? guessData.guess[j] : 'empty';
+          p.className = `peg peg-${color}`;
+          pegsDiv.appendChild(p);
+        }
+        rowDiv.appendChild(pegsDiv);
+
+        const feedbackDiv = document.createElement('div');
+        feedbackDiv.className = 'feedback';
+        if (guessData) {
+          feedbackDiv.textContent = `Exact: ${guessData.exact} | Near: ${guessData.near}`;
+        } else {
+          feedbackDiv.textContent = '----';
+        }
+        rowDiv.appendChild(feedbackDiv);
+
+        rowsContainer.appendChild(rowDiv);
+      }
+
+      if (game.status === 'won') {
+        statusMsg.textContent = 'Victory! You successfully decoded Hugo Bonneval\'s sequence!';
+        statusMsg.style.color = '#22c55e';
+      } else if (game.status === 'lost') {
+        statusMsg.textContent = `Game Over! Secret was: ${game.secret.join(', ')}`;
+        statusMsg.style.color = '#ef4444';
+      } else {
+        statusMsg.textContent = `Attempt ${game.guesses.length + 1} of 8. Pick pegs & submit.`;
+        statusMsg.style.color = '#38bdf8';
+      }
+    }
+
+    document.getElementById('submit-btn').addEventListener('click', () => {
+      if (game.status !== 'playing') return;
+      if (currentGuess.includes('empty')) {
+        statusMsg.textContent = 'Please fill all 4 peg positions!';
+        return;
+      }
+      try {
+        game.makeGuess([...currentGuess]);
+        currentGuess = ['empty', 'empty', 'empty', 'empty'];
+        currentGuessSlots.forEach(slot => slot.className = 'peg peg-empty');
+        renderBoard();
+      } catch (err) {
+        statusMsg.textContent = err.message;
+      }
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      game = new MastermindGame();
+      currentGuess = ['empty', 'empty', 'empty', 'empty'];
+      currentGuessSlots.forEach(slot => slot.className = 'peg peg-empty');
+      renderBoard();
+    });
+
+    renderBoard();
+  </script>
+</body>
+</html>
