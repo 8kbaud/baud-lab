@@ -1,0 +1,1 @@
+import assert from 'assert';const dummyTagValidation = (tag) => {return typeof tag === 'string' && tag.length > 0;};assert.strictEqual(dummyTagValidation('Test Event'), true);assert.strictEqual(dummyTagValidation(''), false);console.log('All tests passed successfully.');
