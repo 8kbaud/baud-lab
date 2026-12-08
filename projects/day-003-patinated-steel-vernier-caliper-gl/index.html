@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Vernier Caliper & Tart Pan Calibrator</title>
+<style>
+  body { background: #1a1a1a; color: #d4d4d4; font-family: monospace; padding: 20px; }
+  .card { background: #2a2a2a; border: 1px solid #444; padding: 20px; margin-bottom: 20px; border-radius: 6px; }
+  h1 { color: #8abeb7; }
+  label { display: block; margin-top: 10px; }
+  input { background: #111; color: #fff; border: 1px solid #555; padding: 5px; width: 200px; }
+  .result { margin-top: 15px; font-weight: bold; color: #b5bd68; }
+</style>
+</head>
+<body>
+<h1>Patinated Steel Vernier Caliper & Tart Calibrator</h1>
+<div class="card">
+  <h2>Stoneware Tart Pan Shrinkage</h2>
+  <label>Raw Mold Diameter (mm): <input type="number" id="rawSize" value="240"></label>
+  <label>Shrinkage Rate (%): <input type="number" id="shrinkRate" value="12"></label>
+  <div class="result" id="shrinkResult">Fired Diameter: 211.20 mm</div>
+</div>
+<div class="card">
+  <h2>Steel Caliper Vernier Reading</h2>
+  <label>Main Scale (mm): <input type="number" id="mainScale" value="42"></label>
+  <label>Vernier Division (0-50): <input type="number" id="vernierDiv" value="15"></label>
+  <div class="result" id="vernierResult">Measured Dimension: 42.30 mm</div>
+</div>
+<script>
+  function update()
+  {
+    const raw = parseFloat(document.getElementById('rawSize').value) || 0;
+    const rate = (parseFloat(document.getElementById('shrinkRate').value) || 0) / 100;
+    const fired = (raw * (1 - rate)).toFixed(2);
+    document.getElementById('shrinkResult').textContent = 'Fired Diameter: ' + fired + ' mm';
+
+    const main = parseFloat(document.getElementById('mainScale').value) || 0;
+    const vDiv = parseFloat(document.getElementById('vernierDiv').value) || 0;
+    const exact = (main + (vDiv * 0.02)).toFixed(2);
+    document.getElementById('vernierResult').textContent = 'Measured Dimension: ' + exact + ' mm';
+  }
+  document.querySelectorAll('input').forEach(i => i.addEventListener('input', update));
+</script>
+</body>
+</html>
