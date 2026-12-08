@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { createCoverManifest, calculateVisualContrast } from './app.mjs';
+console.log('Running Whipped Cream Cover Generator tests...');
+const manifest = createCoverManifest({ density: 20, lighting: 50, mood: 'classic' });
+assert.equal(manifest.title, 'Whipped Cream & Other Delights');
+assert.equal(manifest.year, 1965);
+assert.equal(manifest.peaks, 80);
+assert.equal(manifest.bgColor, '#f8fafc');
+const contrast = calculateVisualContrast(50, 20);
+assert.equal(typeof contrast, 'number');
+assert.ok(contrast > 0);
+console.log('All tests passed successfully!');
