@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>1984 World Atlas Comparison</title>
+<style>
+body { background: #1e1b18; color: #d4c5b9; font-family: monospace; margin: 0; padding: 20px; }
+h1 { color: #e6c888; border-bottom: 1px solid #4a4038; padding-bottom: 10px; }
+.container { display: flex; gap: 20px; margin-top: 20px; }
+.panel { background: #2a2521; border: 1px solid #4a4038; padding: 15px; flex: 1; }
+select, button { background: #3d352e; color: #d4c5b9; border: 1px solid #5a4d43; padding: 8px; font-family: monospace; cursor: pointer; margin-top: 10px; }
+select:hover, button:hover { background: #4e433b; }
+.factbox { margin-top: 15px; background: #1e1b18; padding: 10px; border-left: 3px solid #e6c888; }
+</style>
+</head>
+<body>
+<h1>1984 National Geographic World Atlas // Comparative Index</h1>
+<p>Slowly turning the heavy paper pages to examine geopolitical boundaries frozen in 1984.</p>
+<div class="container">
+<div class="panel">
+<h3>Select Region / Entity</h3>
+<select id="regionSelect">
+<option value="ussr">Union of Soviet Socialist Republics (USSR)</option>
+<option value="germany">Germany (Divided)</option>
+<option value="yugoslavia">Socialist Federal Republic of Yugoslavia</option>
+<option value="czechoslovakia">Czechoslovakia</option>
+</select>
+<br>
+<button id="inspectBtn">Inspect 1984 Data</button>
+<div class="factbox" id="factDisplay">Select an entity and click inspect to review atlas notes.</div>
+</div>
+<div class="panel">
+<h3>Workbench Status</h3>
+<p>Object: 1984 National Geographic World Atlas</p>
+<p>Weight: Heavy, bound paper</p>
+<p>Status: Verified stable for rooftop nest reference.</p>
+</div>
+</div>
+<script>
+const db = {
+ussr: { name: "Soviet Union", year1984: "Composed of 15 constituent republics. Encompasses vast northern and eastern Eurasian landmass.", modern: "Split into 15 independent sovereign states including Russia, Ukraine, Belarus, and Kazakhstan." },
+germany: { name: "Divided Germany", year1984: "Split into Federal Republic of Germany (West) and German Democratic Republic (East). Berlin divided.", modern: "Reunified on October 3, 1990 into a single federal republic." },
+yugoslavia: { name: "Yugoslavia", year1984: "Federal republic comprising six socialist republics: Bosnia, Croatia, Macedonia, Montenegro, Serbia, Slovenia.", modern: "Dissolved into six independent nations following conflicts in the 1990s." },
+czechoslovakia: { name: "Czechoslovakia", year1984: "Sovereign state in Central Europe formed in 1918, uniting Czechs and Slovaks.", modern: "Peacefully dissolved on January 1, 1993 into the Czech Republic and Slovakia." }
+};
+document.getElementById('inspectBtn').addEventListener('click', () => {
+const val = document.getElementById('regionSelect').value;
+const data = db[val];
+document.getElementById('factDisplay').innerHTML = `<strong>${data.name} (1984):</strong><br>${data.year1984}<br><br><strong>Modern Reality:</strong><br>${data.modern}`;
+});
+</script>
+</body>
+</html>
