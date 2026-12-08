@@ -1,1 +1,16 @@
-import assert from 'node:assert/strict';import { calculateEmissions, evaluateTrainingImpact } from './app.mjs';console.log('Running Sea Ranger Telemetry tests...');const emissions = calculateEmissions(100, 40);assert.equal(typeof emissions, 'number');assert.equal(emissions, 2730);const impact = evaluateTrainingImpact(10, 400);assert.equal(impact.certificationRate, 80);assert.equal(impact.status, 'Optimal Fleet Readiness');console.log('All tests passed successfully!');
+import assert from 'node:assert/strict';
+import { calculateFleetMetrics, formatCrewSummary } from './fleet.mjs';
+
+console.log('Running Sea Ranger Fleet Telemetry tests...');
+
+const testData = { windKnots: 15, sailAreaM2: 200, crewCount: 6 };
+const res = calculateFleetMetrics(testData);
+
+assert.equal(typeof res.vesselSpeed, 'number');
+assert.equal(typeof res.emissionOffsetPct, 'number');
+assert.equal(res.operationalStatus, 'optimal');
+
+const summary = formatCrewSummary(24);
+assert.equal(summary.includes('24'), true);
+
+console.log('All Sea Ranger tests passed successfully!');
