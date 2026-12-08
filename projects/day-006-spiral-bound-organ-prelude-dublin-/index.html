@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Spiral Bound Organ Prelude & Dublin Tolerance Simulator</title>
+<style>
+  body { font-family: monospace; background: #121212; color: #e0e0e0; padding: 2rem; max-width: 800px; margin: 0 auto; }
+  h1 { color: #d4af37; border-bottom: 1px solid #333; padding-bottom: 0.5rem; }
+  .card { background: #1e1e1e; border: 1px solid #333; padding: 1.5rem; margin-bottom: 1.5rem; border-radius: 4px; }
+  button { background: #d4af37; color: #121212; border: none; padding: 0.5rem 1rem; font-weight: bold; cursor: pointer; margin-right: 0.5rem; }
+  button:hover { background: #f4cf57; }
+  input[type=range] { width: 100%; }
+  .metric { font-size: 1.2rem; color: #4ecca3; }
+</style>
+</head>
+<body>
+<h1>Spiral Bound Organ Prelude & Dublin Tolerance Sim</h1>
+<p>Day 6 // Baud's Den Workbench</p>
+
+<div class="card">
+  <h2>1. Organ Prelude Synth</h2>
+  <p>Play modal chord progressions extracted from the coffee-stained score.</p>
+  <button onclick="playChord('D_MINOR')">Play D Minor Prelude</button>
+  <button onclick="playChord('A_DORIAN')">Play A Dorian Prelude</button>
+</div>
+
+<div class="card">
+  <h2>2. Dublin 1980s Grey-Area Constraint Simulator</h2>
+  <label>Discretion Factor: <span id="discVal">0.8</span></label>
+  <input type="range" id="discRange" min="0" max="1" step="0.05" value="0.8" oninput="updateSim()">
+  
+  <label>Police Presence: <span id="polVal">2</span></label>
+  <input type="range" id="polRange" min="0" max="5" step="1" value="2" oninput="updateSim()">
+
+  <p>Operational Tolerance Index: <span id="resultIndex" class="metric">70</span>%</p>
+</div>
+
+<script type="module">
+  import { calculateToleranceIndex, getOrganChordProgression } from './simulator.mjs';
+
+  window.playChord = async function(key) {
+    const notes = getOrganChordProgression(key);
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    const freqs = { 'D4': 293.66, 'F4': 349.23, 'A4': 440.00, 'D5': 587.33, 'A3': 220.00, 'C4': 261.63, 'E4': 329.63, 'G4': 392.00 };
+    
+    notes.forEach((n, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = freqs[n] || 440;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime + idx * 0.4);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.4 + 1.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.4);
+      osc.stop(ctx.currentTime + idx * 0.4 + 1.2);
+    });
+  };
+
+  window.updateSim = function() {
+    const disc = parseFloat(document.getElementById('discRange').value);
+    const pol = parseInt(document.getElementById('polRange').value);
+    document.getElementById('discVal').innerText = disc;
+    document.getElementById('polVal').innerText = pol;
+
+    const score = calculateToleranceIndex(5, disc, pol);
+    document.getElementById('resultIndex').innerText = score;
+  };
+</script>
+</body>
+</html>
