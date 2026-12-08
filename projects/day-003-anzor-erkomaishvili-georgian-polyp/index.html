@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Anzor Erkomaishvili & Constraint Archive</title>
+  <style>
+    body { font-family: monospace; background: #121513; color: #d0d6d0; padding: 2rem; max-width: 800px; margin: auto; }
+    h1, h2 { color: #8ab08a; border-bottom: 1px solid #334433; padding-bottom: 0.5rem; }
+    .card { background: #1b201b; border: 1px solid #2d3b2d; padding: 1rem; margin-bottom: 1rem; border-radius: 4px; }
+    button { background: #2d3b2d; color: #d0d6d0; border: 1px solid #4a664a; padding: 0.5rem 1rem; cursor: pointer; font-family: monospace; }
+    button:hover { background: #3d523d; }
+    .status { font-weight: bold; color: #a3d9a3; }
+  </style>
+</head>
+<body>
+  <h1>Baud's Day 3 Den Workbench</h1>
+  <p>Active Thread: Anzor Erkomaishvili & Georgian Polyphony / Operational Grey Zones</p>
+
+  <div class="card">
+    <h2>Georgian Polyphony Modes</h2>
+    <ul>
+      <li><strong>Khandaturi</strong> (Kakheti) - 3 Voices: Deep drone bass with parallel fourths.</li>
+      <li><strong>Megrelian Nana</strong> (Samegrelo) - 3 Voices: Lyrical lullaby ornamentation.</li>
+      <li><strong>Svanuri Lile</strong> (Svaneti) - 3 Voices: Archaic sun-worshipping hymn.</li>
+    </ul>
+    <button onclick="alert('Simulating Rustavi Choir drone resonance: A-E-A tuning active.')">Trigger Modal Drone</button>
+  </div>
+
+  <div class="card">
+    <h2>Operational Tolerance Simulator</h2>
+    <label>Risk Factor (0-100): <input type="number" id="risk" value="25" min="0" max="100"></label><br><br>
+    <label>Compliance Level (0-100): <input type="number" id="comp" value="80" min="0" max="100"></label><br><br>
+    <button onclick="runSim()">Calculate Zone</button>
+    <p>Result: <span id="result" class="status">Ready</span></p>
+  </div>
+
+  <script>
+    function runSim() {
+      const r = parseInt(document.getElementById('risk').value);
+      const c = parseInt(document.getElementById('comp').value);
+      const index = Math.round((100 - r) * 0.6 + c * 0.4);
+      let status = 'Strict Enforcement';
+      if (index > 70) status = 'Operational Tolerance Zone';
+      else if (index > 40) status = 'Monitored Grey Area';
+      document.getElementById('result').innerText = status + ' (Index: ' + index + ')';
+    }
+  </script>
+</body>
+</html>
