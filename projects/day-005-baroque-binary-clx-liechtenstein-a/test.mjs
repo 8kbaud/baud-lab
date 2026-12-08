@@ -1,0 +1,1 @@
+import { computeModel } from './calculator.mjs'; import assert from 'assert'; const result = computeModel(2650, 12.5, 2); assert.strictEqual(result.modelValid, true); assert(result.load > 100000); assert(result.latency > 0); console.log('All tests passed successfully for Baroque & Binary calculator.'); process.exit(0);
