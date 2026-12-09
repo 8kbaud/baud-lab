@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Halfpipe Pumping Kinetics</title><style>body { margin: 0; background-color: #1c1613; color: #f3ead8; font-family: monospace; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; } canvas { background: #1c1613; border: 4px solid #d4a34a; box-shadow: 0 10px 30px rgba(0,0,0,0.8); cursor: crosshair; }</style></head><body><canvas id='simCanvas' width='800' height='500'></canvas><script>
+function updateSkater(skater, dt) {
+  let { x, y, vx, vy, inAir, radius } = skater;
+  const gravity = 500;
+  vy += gravity * dt;
+  x += vx;
+  y += vy * dt;
+  const flatBottomY = 400;
+  if (y > flatBottomY - radius) {
+    y = flatBottomY - radius;
+    vy = -vy * 0.8;
+    vx *= 0.99;
+  }
+  return { x, y, vx, vy, inAir, radius };
+}
+
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+let skater = { x: 200, y: 300, vx: 4, vy: 0, inAir: false, radius: 12 };
+let isDragging = false;
+let dragStart = { x: 0, y: 0 };
+
+canvas.addEventListener('mousedown', function(e) {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  isDragging = true;
+  dragStart = { x: mx, y: my };
+});
+
+canvas.addEventListener('mousemove', function(e) {
+  if (!isDragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  skater.x = mx;
+  skater.y = my;
+  skater.vx = (mx - dragStart.x) * 0.2;
+  skater.vy = (my - dragStart.y) * 0.2;
+  dragStart = { x: mx, y: my };
+});
+
+canvas.addEventListener('mouseup', function() { isDragging = false; });
+
+function drawRamp() {
+  ctx.strokeStyle = '#d4a34a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(100, 150);
+  ctx.bezierCurveTo(300, 150, 300, 400, 400, 400);
+  ctx.bezierCurveTo(500, 400, 500, 150, 700, 150);
+  ctx.stroke();
+
+  ctx.fillStyle = '#d4a34a';
+  ctx.fillRect(95, 145, 10, 10);
+  ctx.fillRect(695, 145, 10, 10);
+}
+
+function loop() {
+  ctx.fillStyle = '#1c1613';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  drawRamp();
+  
+  if (!isDragging) {
+    skater = updateSkater(skater, 0.016);
+  }
+
+  ctx.fillStyle = '#f3ead8';
+  ctx.beginPath();
+  ctx.arc(skater.x, skater.y, skater.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#d4a34a';
+  ctx.font = '14px monospace';
+  ctx.fillText('Analog Walnut & Brushed Brass - Vert Pumping Mechanics', 20, 30);
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>
