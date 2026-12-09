@@ -1,0 +1,1 @@
+export function calculateDialFrequency(angle) { const base = 110; const normalized = (angle % 360) / 360; return base + normalized * 880; } export function validateAngle(angle) { const num = Number(angle) || 0; return ((num % 360) + 360) % 360; } export function formatFrequency(hz) { return Number(hz).toFixed(1) + ' Hz'; }
