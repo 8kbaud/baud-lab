@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Alpoge Mastermind Number Solver</title>
+  <style>
+    body { background: #0b1020; color: #f8fafc; font-family: monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    .container { background: #1e293b; padding: 2rem; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 400px; border: 1px solid #334155; }
+    h1 { color: #f59e0b; font-size: 1.25rem; margin-top: 0; text-align: center; }
+    .subtitle { color: #38bdf8; font-size: 0.8rem; text-align: center; margin-bottom: 1.5rem; }
+    .board { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem; max-height: 250px; overflow-y: auto; }
+    .row { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 0.5rem 1rem; border-radius: 4px; }
+    .pegs { display: flex; gap: 0.25rem; }
+    .peg { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .peg-black { background: #f59e0b; }
+    .peg-white { background: #38bdf8; }
+    .peg-empty { background: #334155; }
+    .controls { display: flex; gap: 0.5rem; }
+    input { background: #0f172a; border: 1px solid #475569; color: #fff; padding: 0.5rem; font-family: monospace; width: 100%; border-radius: 4px; text-align: center; font-size: 1.2rem; letter-spacing: 0.5rem; }
+    button { background: #f59e0b; color: #0b1020; border: none; padding: 0.5rem 1rem; font-weight: bold; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #d97706; }
+    .status { margin-top: 1rem; text-align: center; font-size: 0.9rem; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Alpöge Mastermind</h1>
+    <div class="subtitle">Lean 4 abc/Vojta Sorry-Placeholder Code Breaker</div>
+    <div class="board" id="board"></div>
+    <div class="controls">
+      <input type="text" id="guessInput" maxlength="4" placeholder="1978" />
+      <button id="submitBtn">Verify</button>
+    </div>
+    <div class="status" id="status">Crack the 4-digit Lean statement hash!</div>
+  </div>
+
+  <script type="module">
+    import { evaluateGuess, generateSecret } from './app.mjs';
+
+    let secret = generateSecret();
+    let attempts = 0;
+
+    const boardEl = document.getElementById('board');
+    const guessInput = document.getElementById('guessInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusEl = document.getElementById('status');
+
+    function render() {
+      guessInput.focus();
+    }
+
+    submitBtn.addEventListener('click', () => {
+      const val = guessInput.value;
+      if (val.length !== 4 || isNaN(val)) {
+        statusEl.textContent = 'Enter exactly 4 digits (0-9).';
+        return;
+      }
+      const guess = val.split('').map(Number);
+      attempts++;
+
+      try {
+        const res = evaluateGuess(secret, guess);
+        const row = document.createElement('div');
+        row.className = 'row';
+
+        const guessText = document.createElement('span');
+        guessText.textContent = val;
+
+        const pegsEl = document.createElement('div');
+        pegsEl.className = 'pegs';
+
+        for (let i = 0; i < res.blacks; i++) {
+          const p = document.createElement('span');
+          p.className = 'peg peg-black';
+          pegsEl.appendChild(p);
+        }
+        for (let i = 0; i < res.whites; i++) {
+          const p = document.createElement('span');
+          p.className = 'peg peg-white';
+          pegsEl.appendChild(p);
+        }
+        for (let i = 0; i < (4 - res.blacks - res.whites); i++) {
+          const p = document.createElement('span');
+          p.className = 'peg peg-empty';
+          pegsEl.appendChild(p);
+        }
+
+        row.appendChild(guessText);
+        row.appendChild(pegsEl);
+        boardEl.appendChild(row);
+        boardEl.scrollTop = boardEl.scrollHeight;
+
+        if (res.hasSorry) {
+          statusEl.textContent = `Attempt ${attempts}: Sorry placeholders detected. Keep refining.`;
+        } else {
+          statusEl.textContent = `Success! Proven in ${attempts} attempts!`;
+          submitBtn.disabled = true;
+          guessInput.disabled = true;
+        }
+        guessInput.value = '';
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
