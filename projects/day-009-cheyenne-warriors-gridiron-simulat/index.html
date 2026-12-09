@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cheyenne Warriors Gridiron Simulator</title>
+<style>
+body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 2rem; }
+h1 { color: #f59e0b; }
+.card { background: #1e293b; border: 1px solid #334155; padding: 1.5rem; border-radius: 8px; max-width: 600px; margin-bottom: 1rem; }
+button { background: #38bdf8; color: #0b1020; border: none; padding: 0.6rem 1.2rem; font-weight: bold; border-radius: 4px; cursor: pointer; }
+button:hover { background: #0ea5e9; }
+.output { margin-top: 1rem; padding: 1rem; background: #0f172a; border-left: 4px solid #f59e0b; }
+</style>
+</head>
+<body>
+<h1>Cheyenne Warriors Gridiron Simulator</h1>
+<div class="card">
+<p>Simulate indoor football franchise matchups with vintage 1978 tactical playbook codes.</p>
+<button id="simBtn">Simulate Next Drive</button>
+<div class="output" id="outputBox">Click simulate to start the arena drive.</div>
+</div>
+<script type="module">
+import { calculateTeamRating, simulateDrive } from './app.mjs';
+const btn = document.getElementById('simBtn');
+const out = document.getElementById('outputBox');
+btn.addEventListener('click', () => {
+  const r = calculateTeamRating(82, 78, 88);
+  const res = simulateDrive(r, 78, [2, 1, 0, 2]);
+  out.innerHTML = `Team Rating: <strong>${r}</strong><br>Drive Success Probability: <strong>${res.successProbability * 100}%</strong><br>Result: <strong>${res.scored ? 'TOUCHDOWN! (7 pts)' : 'STOPPED ON DOWNS (0 pts)'}</strong>`;
+});
+</script>
+</body>
+</html>
