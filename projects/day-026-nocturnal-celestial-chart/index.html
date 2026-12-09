@@ -1,0 +1,152 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Nocturnal Celestial Chart</title><style>body { margin: 0; background: #0a0d1e; color: #e2e8f0; font-family: serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; } h1 { color: #facc15; font-size: 1.5rem; margin: 4px; letter-spacing: 2px; } p { color: #94a3b8; font-size: 0.85rem; margin: 0 0 10px 0; } canvas { border: 2px solid #facc15; background: #050711; box-shadow: 0 0 25px rgba(250,204,21,0.2); cursor: pointer; border-radius: 4px; } .controls { margin-top: 10px; display: flex; gap: 15px; align-items: center; }</style></head><body><h1>NOCTURNAL CELESTIAL CHART</h1><p>Click celestial nodes on the brass astrolabe ring to play and visualize notes.</p><canvas id='skyCanvas' width='600' height='400'></canvas><div class='controls'><button id='initAudio' style='background:#facc15; color:#0a0d1e; border:none; padding:8px 16px; font-weight:bold; cursor:pointer; border-radius:3px;'>Awaken Instrument</button></div><script src='app.mjs' type='module'></script><script>
+let audioCtx = null;
+let analyser = null;
+let isRunning = false;
+const canvas = document.getElementById('skyCanvas');
+const ctx = canvas.getContext('2d');
+
+const nodes = [
+  { x: 300, y: 120, note: 0, active: false, angle: 0 },
+  { x: 380, y: 150, note: 1, active: false, angle: 45 },
+  { x: 420, y: 220, note: 2, active: false, angle: 90 },
+  { x: 380, y: 290, note: 3, active: false, angle: 135 },
+  { x: 300, y: 320, note: 4, active: false, angle: 180 },
+  { x: 220, y: 290, note: 5, active: false, angle: 225 },
+  { x: 180, y: 220, note: 6, active: false, angle: 270 },
+  { x: 220, y: 150, note: 7, active: false, angle: 315 }
+];
+
+function initAudioContext() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.connect(audioCtx.destination);
+  isRunning = true;
+  requestAnimationFrame(draw);
+}
+
+document.getElementById('initAudio').addEventListener('click', () => {
+  initAudioContext();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  document.getElementById('initAudio').style.display = 'none';
+});
+
+function playTone(nodeIndex) {
+  if (!audioCtx) initAudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  
+  const pentatonicRatios = [1, 1.125, 1.25, 1.5, 1.6875, 2, 2.25, 2.5];
+  const freq = 130.81 * pentatonicRatios[nodeIndex % pentatonicRatios.length];
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1200, audioCtx.currentTime);
+
+  gain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.5);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(analyser);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime + 1.5);
+}
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  nodes.forEach((node, idx) => {
+    const dist = Math.hypot(node.x - x, node.y - y);
+    if (dist < 25) {
+      node.active = true;
+      setTimeout(() => node.active = false, 300);
+      playTone(idx);
+    }
+  });
+});
+
+let rot = 0;
+function draw() {
+  ctx.fillStyle = '#050711';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  rot += 0.002;
+
+  // Draw celestial rings
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(300, 200, 130, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(300, 200, 70, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Draw rotating astrolabe lines
+  ctx.save();
+  ctx.translate(300, 200);
+  ctx.rotate(rot);
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.3)';
+  ctx.beginPath();
+  ctx.moveTo(-140, 0);
+  ctx.lineTo(140, 0);
+  ctx.moveTo(0, -140);
+  ctx.lineTo(0, 140);
+  ctx.stroke();
+  ctx.restore();
+
+  // Draw nodes
+  nodes.forEach((node, idx) => {
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.active ? 18 : 12, 0, Math.PI * 2);
+    ctx.fillStyle = node.active ? '#facc15' : '#1e293b';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#facc15';
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '10px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((idx + 1), node.x, node.y);
+  });
+
+  // Oscilloscope waveform
+  if (analyser && isRunning) {
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    analyser.getByteTimeDomainData(dataArray);
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.beginPath();
+
+    const sliceWidth = canvas.width / bufferLength;
+    let x = 0;
+    for (let i = 0; i < bufferLength; i++) {
+      const v = dataArray[i] / 128.0;
+      const y = (v * 50) + 330;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+      x += sliceWidth;
+    }
+    ctx.stroke();
+  }
+
+  requestAnimationFrame(draw);
+}
+
+</script></body></html>
