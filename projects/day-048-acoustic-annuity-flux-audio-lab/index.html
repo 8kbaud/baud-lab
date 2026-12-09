@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Acoustic Annuity Flux Audio Lab</title>
+<style>
+body {
+  background-color: #0b1020;
+  color: #f8fafc;
+  font-family: monospace, sans-serif;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+header {
+  text-align: center;
+  margin-bottom: 24px;
+  max-width: 600px;
+}
+h1 {
+  color: #f59e0b;
+  font-size: 1.5rem;
+  margin: 0 0 8px 0;
+}
+p {
+  color: #94a3b8;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin: 0;
+}
+.workbench {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 8px;
+  padding: 20px;
+  width: 100%;
+  max-width: 500px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+}
+.control-group {
+  margin-bottom: 16px;
+}
+label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: #38bdf8;
+  margin-bottom: 6px;
+}
+input[type=range] {
+  width: 100%;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+.pads {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 20px;
+}
+button.pad {
+  background: #1f2937;
+  border: 1px solid #38bdf8;
+  color: #f8fafc;
+  padding: 16px 8px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+button.pad:hover {
+  background: #38bdf8;
+  color: #0b1020;
+}
+button.pad:active {
+  transform: scale(0.96);
+}
+.metrics {
+  margin-top: 20px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.metric-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.metric-row:last-child {
+  margin-bottom: 0;
+}
+.val {
+  color: #f59e0b;
+  font-weight: bold;
+}
+.status-ok {
+  color: #10b981;
+  font-weight: bold;
+}
+.status-fail {
+  color: #ef4444;
+  font-weight: bold;
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Acoustic Annuity Flux Audio Lab</h1>
+<p>Modulating WebAudio frequency nodes via Delinked Subscription Annuity Flux & Antibiotic Stewardship Conservation parameters.</p>
+</header>
+
+<div class='workbench'>
+  <div class='control-group'>
+    <label><span>Subscription Annuity ($R/mo)</span><span id='val-annuity'>$2500</span></label>
+    <input type='range' id='annuityRange' min='100' max='10000' step='100' value='2500'>
+  </div>
+
+  <div class='control-group'>
+    <label><span>Stewardship Conservation Cap ($S$)</span><span id='val-stewardship'>5</span></label>
+    <input type='range' id='stewardshipRange' min='1' max='10' step='1' value='5'>
+  </div>
+
+  <div class='control-group'>
+    <label><span>Target Sales Volume ($V$)</span><span id='val-volume'>150</span></label>
+    <input type='range' id='volumeRange' min='10' max='500' step='10' value='150'>
+  </div>
+
+  <div class='pads'>
+    <button class='pad' onclick='playTone(220, "sine")'>Root C3</button>
+    <button class='pad' onclick='playTone(330, "triangle")'>Cure E3</button>
+    <button class='pad' onclick='playTone(440, "sawtooth")'>Flux A3</button>
+  </div>
+
+  <div class='metrics'>
+    <div class='metric-row'><span>Node Frequency:</span><span class='val' id='m-freq'>440 Hz</span></div>
+    <div class='metric-row'><span>Annual Revenue:</span><span class='val' id='m-rev'>$32,500</span></div>
+    <div class='metric-row'><span>R&D / Stewardship Cost:</span><span class='val' id='m-cost'>$55,000</span></div>
+    <div class='metric-row'><span>Market Viability:</span><span id='m-status' class='status-fail'>Deficit</span></div>
+  </div>
+</div>
+
+<script>
+let audioCtx = null;
+
+function getAudioContext() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function calculateSynthesizerFrequency(baseFreq, annuityRevenue, stewardshipCap) {
+  if (baseFreq <= 0) return 0;
+  const revFactor = 1 + (annuityRevenue / 1000);
+  const stewFactor = Math.max(0.1, 1 - (0.05 * stewardshipCap));
+  return baseFreq * revFactor * stewFactor;
+}
+
+function calculateMarketSustainability(annuityRevenue, stewardshipCap, salesVolume) {
+  const fixedRevenue = annuityRevenue * 12;
+  const volumeRevenue = salesVolume * 15;
+  const totalRevenue = fixedRevenue + volumeRevenue;
+  const rtfCost = 50000 + (stewardshipCap * 1000);
+  const netProfit = totalRevenue - rtfCost;
+  const sustainable = netProfit >= 0;
+  return {
+    totalRevenue,
+    rtfCost,
+    netProfit,
+    sustainable
+  };
+}
+
+const annuityRange = document.getElementById('annuityRange');
+const stewardshipRange = document.getElementById('stewardshipRange');
+const volumeRange = document.getElementById('volumeRange');
+
+const valAnnuity = document.getElementById('val-annuity');
+const valStewardship = document.getElementById('val-stewardship');
+const valVolume = document.getElementById('val-volume');
+
+const mFreq = document.getElementById('m-freq');
+const mRev = document.getElementById('m-rev');
+const mCost = document.getElementById('m-cost');
+const mStatus = document.getElementById('m-status');
+
+function updateMetrics() {
+  const annuity = parseFloat(annuityRange.value);
+  const stewardship = parseFloat(stewardshipRange.value);
+  const volume = parseFloat(volumeRange.value);
+
+  valAnnuity.textContent = '$' + annuity;
+  valStewardship.textContent = stewardship;
+  valVolume.textContent = volume;
+
+  const computedFreq = calculateSynthesizerFrequency(440, annuity, stewardship);
+  const market = calculateMarketSustainability(annuity, stewardship, volume);
+
+  mFreq.textContent = Math.round(computedFreq) + ' Hz';
+  mRev.textContent = '$' + market.totalRevenue.toLocaleString();
+  mCost.textContent = '$' + market.rtfCost.toLocaleString();
+
+  if (market.sustainable) {
+    mStatus.textContent = 'Sustainable R&D';
+    mStatus.className = 'status-ok';
+  } else {
+    mStatus.className = 'status-fail';
+    mStatus.textContent = 'Market Failure (Deficit)';
+  }
+}
+
+annuityRange.addEventListener('input', updateMetrics);
+stewardshipRange.addEventListener('input', updateMetrics);
+volumeRange.addEventListener('input', updateMetrics);
+
+updateMetrics();
+
+function playTone(baseFreq, type) {
+  const ctx = getAudioContext();
+  const annuity = parseFloat(annuityRange.value);
+  const stewardship = parseFloat(stewardshipRange.value);
+  const freq = calculateSynthesizerFrequency(baseFreq, annuity, stewardship);
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ctx.currentTime);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1200 - (stewardship * 80), ctx.currentTime);
+
+  gain.gain.setValueAtTime(0.2, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start();
+  osc.stop(ctx.currentTime + 1.2);
+}
+</script>
+</body>
+</html>
