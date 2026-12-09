@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang=\'en\'>
+<head>
+<meta charset=\'UTF-8\'>
+<meta name=\'viewport\' content=\'width=device-width, initial-scale=1.0\'>
+<title>Knuth Errata Defender v2</title>
+<style>
+body { background: #0b2545; color: #f0f7ff; font-family: monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+.container { max-width: 650px; width: 100%; }
+h1 { color: #f0f7ff; text-align: center; font-size: 1.6rem; margin-bottom: 5px; border-bottom: 2px solid #93c5fd; padding-bottom: 10px; }
+.subtitle { color: #93c5fd; text-align: center; font-size: 0.9rem; margin-bottom: 15px; }
+.panel { background: #0d2c54; border: 2px solid #93c5fd; border-radius: 4px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+canvas { background: #071930; border: 1px solid #93c5fd; display: block; margin: 0 auto 15px auto; cursor: crosshair; }
+.btn-group { display: flex; gap: 10px; justify-content: center; }
+button { background: #93c5fd; color: #0b2545; border: none; padding: 10px 20px; font-weight: bold; border-radius: 2px; cursor: pointer; text-transform: uppercase; font-family: monospace; }
+button:hover { background: #ffffff; }
+.stats { display: flex; justify-content: space-between; font-size: 0.95rem; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class=\'container\'>
+<h1>KNUTH ERRATA DEFENDER v2</h1>
+<div class=\'subtitle\'>ARCHITECTURAL CYANOTYPE EDITION</div>
+<div class=\'panel\'>
+<div class=\'stats\'>
+<span id=\'scoreDisplay\'>Score: 0</span>
+<span id=\'tokensDisplay\'>Bucket Tokens: 50/100</span>
+<span id=\'waveDisplay\'>Wave: 1</span>
+</div>
+<canvas id=\'gameCanvas\' width=\'600\' height=\'350\'></canvas>
+<div class=\'btn-group\'>
+<button id=\'btnApprove\'>Approve Valid [A]</button>
+<button id=\'btnReject\'>Reject Noise [R]</button>
+<button id=\'btnRestart\'>Restart Blueprint</button>
+</div>
+</div>
+</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let score = 0;
+let tokens = 50;
+let wave = 1;
+let gameOver = false;
+let tickets = [];
+let spawnTimer = 0;
+
+function spawnTicket() {
+  const isNoise = Math.random() < 0.5;
+  tickets.push({
+    id: Math.random().toString(),
+    x: 600,
+    y: 60 + Math.random() * 200,
+    speed: 1.2 + wave * 0.3,
+    isNoise,
+    text: isNoise ? 'AI DUP #'+Math.floor(Math.random()*900+100) : 'VOL 3 ERR #'+Math.floor(Math.random()*90+10)
+  });
+}
+
+function resetGame() {
+  score = 0;
+  tokens = 50;
+  wave = 1;
+  gameOver = false;
+  tickets = [];
+  spawnTimer = 0;
+  loop();
+}
+
+function handleAction(actionType) {
+  if (gameOver || tickets.length === 0) return;
+  tickets.sort((a,b) => a.x - b.x);
+  const t = tickets[0];
+  const isNoise = t.isNoise;
+  
+  let cost = isNoise ? 15 : -10;
+  if (actionType === 'reject' && isNoise) {
+    tokens = Math.max(0, Math.min(100, tokens + cost));
+    score += 15;
+  } else if (actionType === 'approve' && !isNoise) {
+    tokens = Math.max(0, Math.min(100, tokens + cost));
+    score += 20;
+  } else {
+    tokens = Math.max(0, Math.min(100, tokens + (isNoise ? 25 : 20)));
+    score -= 15;
+  }
+  
+  tickets.shift();
+  if (tokens >= 100 || tokens <= 0) {
+    gameOver = true;
+  }
+  if (score > wave * 100) {
+    wave++;
+  }
+}
+
+document.getElementById('btnApprove').addEventListener('click', () => handleAction('approve'));
+document.getElementById('btnReject').addEventListener('click', () => handleAction('reject'));
+document.getElementById('btnRestart').addEventListener('click', resetGame);
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === '1' || e.key.toLowerCase() === 'a') handleAction('approve');
+  if (e.key === '2' || e.key.toLowerCase() === 'r') handleAction('reject');
+});
+
+function update() {
+  if (gameOver) return;
+  spawnTimer++;
+  if (spawnTimer > Math.max(40, 110 - wave * 15)) {
+    spawnTicket();
+    spawnTimer = 0;
+  }
+  for (let i = tickets.length - 1; i >= 0; i--) {
+    tickets[i].x -= tickets[i].speed;
+    if (tickets[i].x < 40) {
+      tokens = Math.min(100, tokens + 10);
+      tickets.splice(i, 1);
+      if (tokens >= 100) gameOver = true;
+    }
+  }
+}
+
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(147, 197, 253, 0.1)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 30) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 30) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+}
+
+function render() {
+  ctx.fillStyle = '#071930';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawGrid();
+
+  ctx.fillStyle = '#1e3a8a';
+  ctx.fillRect(40, 20, 520, 16);
+  ctx.fillStyle = tokens > 80 ? '#ef4444' : '#93c5fd';
+  ctx.fillRect(40, 20, (tokens / 100) * 520, 16);
+  ctx.strokeStyle = '#f0f7ff';
+  ctx.strokeRect(40, 20, 520, 16);
+
+  ctx.fillStyle = '#f0f7ff';
+  ctx.font = '11px monospace';
+  ctx.fillText('BUCKET CAPACITY: ' + tokens + '/100', 45, 32);
+
+  for (let t of tickets) {
+    ctx.fillStyle = t.isNoise ? '#1e3a5f' : '#0d2c54';
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(t.x, t.y, 110, 40);
+    ctx.strokeRect(t.x, t.y, 110, 40);
+
+    ctx.fillStyle = '#f0f7ff';
+    ctx.font = '10px monospace';
+    ctx.fillText(t.text, t.x + 8, t.y + 24);
+  }
+
+  document.getElementById('scoreDisplay').innerText = 'Score: ' + score;
+  document.getElementById('tokensDisplay').innerText = 'Tokens: ' + tokens + '/100';
+  document.getElementById('waveDisplay').innerText = 'Wave: ' + wave;
+
+  if (gameOver) {
+    ctx.fillStyle = 'rgba(7, 25, 48, 0.85)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f0f7ff';
+    ctx.font = '20px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('BLUEPRINT CORRUPTED (OVERFLOW)', canvas.width / 2, canvas.height / 2 - 10);
+    ctx.font = '12px monospace';
+    ctx.fillText('Final Score: ' + score + ' - Press Restart to Redraft', canvas.width / 2, canvas.height / 2 + 20);
+    ctx.textAlign = 'left';
+  }
+}
+
+function loop() {
+  update();
+  render();
+  if (!gameOver) {
+    requestAnimationFrame(loop);
+  }
+}
+
+resetGame();
+</script>
+</body>
+</html>
