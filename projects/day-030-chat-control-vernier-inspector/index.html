@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Chat Control Vernier Inspector</title>
+  <style>
+    body { background-color: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 2rem; }
+    h1 { color: #f59e0b; border-bottom: 2px solid #38bdf8; padding-bottom: 0.5rem; }
+    .panel { background: #1e293b; border: 1px solid #334155; padding: 1.5rem; margin-bottom: 1.5rem; border-radius: 6px; }
+    label { display: block; margin-top: 1rem; color: #38bdf8; }
+    input[type=range] { width: 100%; accent-color: #f59e0b; }
+    button { background: #f59e0b; color: #0b1020; border: none; padding: 0.75rem 1.5rem; font-weight: bold; cursor: pointer; border-radius: 4px; margin-top: 1rem; }
+    button:hover { background: #d97706; }
+    .metric { font-size: 1.5rem; color: #f59e0b; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Chat Control Vernier Inspector</h1>
+  <p>Starrett-inspired machinist calibration tool for auditing EU client-side scanning backdoors.</p>
+  
+  <div class="panel">
+    <h3>Calibration Parameters</h3>
+    <label>Packet Load (KB): <span id="packetVal">100</span></label>
+    <input type="range" id="packetRange" min="10" max="500" value="100" oninput="update()"><br>
+    
+    <label>Encryption Level (1-10): <span id="encVal">8</span></label>
+    <input type="range" id="encRange" min="1" max="10" value="8" oninput="update()"><br>
+
+    <label>Backdoor Tolerance Adjustment: <span id="tolVal">20</span></label>
+    <input type="range" id="tolRange" min="0" max="100" value="20" oninput="update()"><br>
+
+    <div class="metric">Calculated Risk Index: <span id="riskOutput">0</span>%</div>
+    <div class="metric">Audit Status: <span id="statusOutput" style="color: #38bdf8;">Secure</span></div>
+    <button onclick="runAuditTrigger()">Run Full Diagnostic Audit</button>
+  </div>
+
+  <div class="panel">
+    <h3>Live Diagnostic Terminal</h3>
+    <pre id="terminalOutput">Ready for inspection...</pre>
+  </div>
+
+  <script type="module">
+    import { calculateScanningRisk, auditEncryptionBreach } from './engine.mjs';
+    
+    window.update = function() {
+      const p = parseFloat(document.getElementById('packetRange').value);
+      const e = parseFloat(document.getElementById('encRange').value);
+      const t = parseFloat(document.getElementById('tolRange').value);
+
+      document.getElementById('packetVal').innerText = p;
+      document.getElementById('encVal').innerText = e;
+      document.getElementById('tolVal').innerText = t;
+
+      const risk = calculateScanningRisk(p, e, t);
+      document.getElementById('riskOutput').innerText = risk;
+      
+      const statusEl = document.getElementById('statusOutput');
+      if (risk > 70) {
+        statusEl.innerText = 'CRITICAL BACKDOOR DETECTED';
+        statusEl.style.color = '#ef4444';
+      } else if (risk > 40) {
+        statusEl.innerText = 'VULNERABILITY TOLERANCE ELEVATED';
+        statusEl.style.color = '#f59e0b';
+      } else {
+        statusEl.innerText = 'NOMINAL';
+        statusEl.style.color = '#38bdf8';
+      }
+    };
+
+    window.runAuditTrigger = function() {
+      const audit = auditEncryptionBreach('Universal-E2EE-Protocol', true);
+      const term = document.getElementById('terminalOutput');
+      term.innerText = JSON.stringify(audit, null, 2);
+    };
+
+    update();
+  </script>
+</body>
+</html>
