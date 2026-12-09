@@ -1,0 +1,157 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Chronos Harmonic Dial</title><style>* { box-sizing: border-box; margin: 0; padding: 0; }body { background-color: #0c1017; color: #cbd5e1; font-family: 'Courier New', monospace; overflow: hidden; width: 100vw; height: 100vh; display: flex; flex-direction: column; }header { padding: 14px 28px; border-bottom: 1px solid #38bdf8; display: flex; justify-content: space-between; align-items: center; background: #0c1017; z-index: 10; }h1 { font-size: 1.2rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: #38bdf8; } .meta-tag { font-size: 0.75rem; border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 10px; text-transform: uppercase; letter-spacing: 0.1em; } .canvas-container { flex: 1; position: relative; width: 100%; height: calc(100vh - 60px); } canvas { display: block; width: 100%; height: 100%; cursor: crosshair; } .hud { position: absolute; bottom: 24px; left: 24px; background: rgba(12, 16, 23, 0.95); border: 1px solid #38bdf8; padding: 14px 20px; display: flex; gap: 16px; align-items: center; font-size: 0.85rem; letter-spacing: 0.05em; color: #cbd5e1; z-index: 10; } .hud button { background: transparent; border: 1px solid #38bdf8; color: #38bdf8; padding: 6px 14px; font-family: 'Courier New', monospace; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; transition: all 0.2s ease; } .hud button:hover { background: #38bdf8; color: #0c1017; }</style></head><body><header><h1>Chronos Harmonic Dial</h1><div class='meta-tag'>Module IV · Pendulum Cohesion</div></header><div class='canvas-container'><canvas id='dialCanvas'></canvas><div class='hud'><span id='statsLabel'>Resonance: 75%</span><button id='toggleMode'>Toggle Harmonic Lock</button><button id='resetDial'>Reset Dial</button></div></div><script>
+const canvas = document.getElementById('dialCanvas');
+const ctx = canvas.getContext('2d');
+const statsLabel = document.getElementById('statsLabel');
+const toggleModeBtn = document.getElementById('toggleMode');
+const resetDialBtn = document.getElementById('resetDial');
+
+let width = (canvas.width = window.innerWidth);
+let height = (canvas.height = window.innerHeight - 60);
+let nodes = [];
+let harmonicMode = false;
+let time = 0;
+
+window.addEventListener('resize', () => {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight - 60;
+});
+
+function initNodes() {
+  nodes = [];
+  for (let i = 0; i < 16; i++) {
+    nodes.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      frequency: Math.random() * 2 + 1,
+      phase: Math.random() * Math.PI * 2,
+      amplitude: i % 3 === 0 ? 22 : 10,
+      cohesion: 75,
+      type: i % 3 === 0 ? 'primary' : 'secondary'
+    });
+  }
+}
+initNodes();
+
+let isDrawing = false;
+canvas.addEventListener('pointerdown', (e) => {
+  isDrawing = true;
+  const rect = canvas.getBoundingClientRect();
+  nodes.push({
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top,
+    frequency: 3,
+    phase: Math.random() * Math.PI,
+    amplitude: 28,
+    cohesion: 90,
+    type: 'primary'
+  });
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDrawing) return;
+  const rect = canvas.getBoundingClientRect();
+  if (Math.random() < 0.3) {
+    nodes.push({
+      x: e.clientX - rect.left + (Math.random() - 0.5) * 30,
+      y: e.clientY - rect.top + (Math.random() - 0.5) * 30,
+      frequency: 1.5,
+      phase: Math.random() * Math.PI,
+      amplitude: 10,
+      cohesion: 80,
+      type: 'secondary'
+    });
+    if (nodes.length > 60) nodes.shift();
+  }
+});
+
+window.addEventListener('pointerup', () => { isDrawing = false; });
+
+toggleModeBtn.addEventListener('click', () => {
+  harmonicMode = !harmonicMode;
+  toggleModeBtn.style.background = harmonicMode ? '#38bdf8' : 'transparent';
+  toggleModeBtn.style.color = harmonicMode ? '#0c1017' : '#38bdf8';
+});
+
+resetDialBtn.addEventListener('click', () => {
+  initNodes();
+});
+
+function animate() {
+  time += 0.03;
+  ctx.fillStyle = '#0c1017';
+  ctx.fillRect(0, 0, width, height);
+
+  // Draw concentric harmonic clock rings
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+  ctx.lineWidth = 1;
+  const cx = width / 2;
+  const cy = height / 2;
+  for (let r = 60; r < Math.max(width, height); r += 80) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + Math.cos(time * 0.5 + r * 0.02) * 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Cross hairs
+  ctx.beginPath();
+  ctx.moveTo(0, cy);
+  ctx.lineTo(width, cy);
+  ctx.moveTo(cx, 0);
+  ctx.lineTo(cx, height);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+  ctx.stroke();
+
+  let totalCohesion = 0;
+
+  for (let i = 0; i < nodes.length; i++) {
+    let n = nodes[i];
+    if (!harmonicMode) {
+      n.phase += n.frequency * 0.04;
+      n.x += Math.sin(n.phase) * 0.8;
+      n.y += Math.cos(n.phase) * 0.8;
+    } else {
+      n.cohesion = Math.min(100, n.cohesion + 0.3);
+      n.x += (cx - n.x) * 0.02;
+      n.y += (cy - n.y) * 0.02;
+    }
+
+    totalCohesion += n.cohesion;
+
+    // Connect resonant webs
+    for (let j = i + 1; j < nodes.length; j++) {
+      let n2 = nodes[j];
+      let dx = n.x - n2.x;
+      let dy = n.y - n2.y;
+      let dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 130) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, ' + (0.3 * (1 - dist / 130)) + ')';
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(n.x, n.y);
+        ctx.lineTo(n2.x, n2.y);
+        ctx.stroke();
+      }
+    }
+
+    // Draw node
+    ctx.fillStyle = n.type === 'primary' ? '#38bdf8' : '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.amplitude * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer pulsation ring
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, (n.amplitude * 0.5) + 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const avgCohesion = nodes.length > 0 ? Math.round(totalCohesion / nodes.length) : 0;
+  statsLabel.textContent = 'Resonance: ' + avgCohesion + '%';
+
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script></body></html>
