@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Cybernetic Quantum Pulse Synthesizer</title>
+<style>
+:root {
+  --bg: #121216;
+  --ink: #f0f0f5;
+  --accent: #00ff66;
+  --font: 'Courier New', Courier, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  padding: 2rem;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+header {
+  border-bottom: 2px dashed var(--accent);
+  padding-bottom: 1rem;
+  margin-bottom: 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+h1 {
+  font-size: 2rem;
+  letter-spacing: -0.05em;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.meta-tag {
+  background: var(--accent);
+  color: var(--bg);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 2rem;
+}
+@media (max-width: 800px) {
+  .main-layout { grid-template-columns: 1fr; }
+}
+.canvas-box {
+  background: #000;
+  border: 2px solid var(--accent);
+  position: relative;
+  height: 280px;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.controls-panel {
+  border: 2px solid var(--accent);
+  padding: 1.5rem;
+  background: #1a1a20;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.control-group label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 0.4rem;
+  color: var(--accent);
+}
+.control-group input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.btn {
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  padding: 0.85rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-transform: uppercase;
+  width: 100%;
+}
+.btn:hover {
+  opacity: 0.8;
+}
+.info-text {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #aaa;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Cybernetic Pulse Synth</h1>
+  <div class='meta-tag'>BUILD // 0x99A</div>
+</header>
+
+<div class='main-layout'>
+  <div class='left-col'>
+    <div class='canvas-box'>
+      <canvas id='scope'></canvas>
+    </div>
+    <div style='margin-top: 1.5rem;'>
+      <button class='btn' id='playBtn'>Initialize Audio Stream</button>
+    </div>
+  </div>
+  
+  <div class='controls-panel'>
+    <div class='control-group'>
+      <label>Base Freq: <span id='freqVal'>220</span> Hz</label>
+      <input type='range' id='freqRange' min='55' max='880' step='5' value='220'>
+    </div>
+    <div class='control-group'>
+      <label>Harmonic Ratio: <span id='ratioVal'>1.5</span>x</label>
+      <input type='range' id='ratioRange' min='1' max='4' step='0.1' value='1.5'>
+    </div>
+    <div class='control-group'>
+      <label>Filter Cutoff: <span id='cutoffVal'>1500</span> Hz</label>
+      <input type='range' id='cutoffRange' min='100' max='5000' step='100' value='1500'>
+    </div>
+    <div class='info-text'>
+      <strong>Mechanism:</strong> Dual-oscillator wave synthesis driven by harmonic frequency scaling and envelope attenuation circuits.
+    </div>
+  </div>
+</div>
+
+<script>
+function calculateCompositeFrequency(baseFreq, harmonicRatio, modWeight) {
+  const pComponent = baseFreq;
+  const harmonicComponent = baseFreq * harmonicRatio;
+  return pComponent * (1 - modWeight) + harmonicComponent * modWeight;
+}
+
+function generateModulationStep(stepIndex) {
+  const seed = Math.sin(stepIndex * 55.4) * 10000;
+  return Number((seed - Math.floor(seed)).toFixed(4));
+}
+
+function createOscillatorConfig(base) {
+  return {
+    active: true,
+    freq: base * 1.25
+  };
+}
+
+let audioCtx = null;
+let analyser = null;
+let isPlaying = false;
+let timerId = null;
+let stepCount = 0;
+
+const canvas = document.getElementById('scope');
+const canvasCtx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+document.getElementById('playBtn').addEventListener('click', async () => {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') {
+    await audioCtx.resume();
+  }
+  isPlaying = !isPlaying;
+  document.getElementById('playBtn').textContent = isPlaying ? 'Stop Audio Stream' : 'Initialize Audio Stream';
+  if (isPlaying) {
+    startStream();
+  } else {
+    clearInterval(timerId);
+  }
+});
+
+function startStream() {
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    if (!audioCtx || !isPlaying) return;
+    const base = parseFloat(document.getElementById('freqRange').value);
+    const ratio = parseFloat(document.getElementById('ratioRange').value);
+    const cutoff = parseFloat(document.getElementById('cutoffRange').value);
+    const mod = generateModulationStep(stepCount);
+    stepCount++;
+
+    const finalFreq = calculateCompositeFrequency(base, ratio, mod * 0.3);
+
+    const osc = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(finalFreq, audioCtx.currentTime);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, audioCtx.currentTime);
+
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(analyser);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.3);
+  }, 250);
+}
+
+function drawScope() {
+  requestAnimationFrame(drawScope);
+  if (!analyser) {
+    canvasCtx.fillStyle = '#000';
+    canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+    canvasCtx.fillStyle = '#00ff66';
+    canvasCtx.font = '14px Courier New';
+    canvasCtx.fillText('STREAM OFFLINE // READY', 20, 40);
+    return;
+  }
+
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteTimeDomainData(dataArray);
+
+  canvasCtx.fillStyle = '#000';
+  canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+  canvasCtx.lineWidth = 2;
+  canvasCtx.strokeStyle = '#00ff66';
+  canvasCtx.beginPath();
+
+  const sliceWidth = canvas.width / bufferLength;
+  let x = 0;
+  for (let i = 0; i < bufferLength; i++) {
+    const v = dataArray[i] / 128.0;
+    const y = v * (canvas.height / 2);
+    if (i === 0) {
+      canvasCtx.moveTo(x, y);
+    } else {
+      canvasCtx.lineTo(x, y);
+    }
+    x += sliceWidth;
+  }
+  canvasCtx.lineTo(canvas.width, canvas.height / 2);
+  canvasCtx.stroke();
+}
+drawScope();
+
+document.getElementById('freqRange').addEventListener('input', (e) => {
+  document.getElementById('freqVal').textContent = e.target.value;
+});
+document.getElementById('ratioRange').addEventListener('input', (e) => {
+  document.getElementById('ratioVal').textContent = e.target.value;
+});
+document.getElementById('cutoffRange').addEventListener('input', (e) => {
+  document.getElementById('cutoffVal').textContent = e.target.value;
+});
+</script>
+</body>
+</html>
