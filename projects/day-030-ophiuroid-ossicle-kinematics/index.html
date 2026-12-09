@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Ophiuroid Ossicle Kinematics</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #fafaf9;
+      color: #1c1917;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 2px solid #1c1917;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: #fafaf9;
+      z-index: 10;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      text-transform: uppercase;
+    }
+    .meta {
+      font-size: 0.85rem;
+      color: #57534e;
+      font-family: monospace;
+    }
+    .toolbar {
+      display: flex;
+      gap: 12px;
+    }
+    button {
+      background: #1c1917;
+      color: #fafaf9;
+      border: none;
+      padding: 8px 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      transition: background 0.15s ease;
+    }
+    button:hover {
+      background: #e11d48;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Ophiuroid Ossicle Kinematics</h1>
+      <span class='meta'>Bauhaus Exhibition Print · Marine Biology Monograph 1964</span>
+    </div>
+    <div class='toolbar'>
+      <button id='btn-spawn'>Spawn Specimen</button>
+      <button id='btn-clear'>Clear Canvas</button>
+    </div>
+  </header>
+  <div id='canvas-container'>
+    <canvas id='simCanvas'></canvas>
+  </div>
+  <script>
+    function createSpecimen(x, y) {
+      const arms = [];
+      const numArms = 5;
+      for (let i = 0; i < numArms; i++) {
+        const baseAngle = (i * Math.PI * 2) / numArms;
+        const joints = [];
+        const segmentCount = 14;
+        const segmentLength = 12;
+        for (let j = 0; j < segmentCount; j++) {
+          joints.push({
+            x: x + Math.cos(baseAngle) * (j + 1) * segmentLength,
+            y: y + Math.sin(baseAngle) * (j + 1) * segmentLength,
+            angle: baseAngle,
+            length: segmentLength
+          });
+        }
+        arms.push({ baseAngle, joints });
+      }
+      return { x, y, arms };
+    }
+
+    function updateSpecimen(specimen, time) {
+      const numArms = specimen.arms.length;
+      for (let i = 0; i < numArms; i++) {
+        const arm = specimen.arms[i];
+        const baseAngle = arm.baseAngle + Math.sin(time + i) * 0.3;
+        
+        let currX = specimen.x;
+        let currY = specimen.y;
+        
+        for (let j = 0; j < arm.joints.length; j++) {
+          const joint = arm.joints[j];
+          const targetAngle = baseAngle + Math.sin(time * 1.5 + j * 0.3 + i) * 0.4;
+          
+          currX += Math.cos(targetAngle) * joint.length;
+          currY += Math.sin(targetAngle) * joint.length;
+          
+          joint.x = currX;
+          joint.y = currY;
+          joint.angle = targetAngle;
+        }
+      }
+      return specimen;
+    }
+
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight - 60;
+
+    window.addEventListener('resize', function() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight - 60;
+    });
+
+    let specimens = [];
+
+    for (let i = 0; i < 3; i++) {
+      specimens.push(createSpecimen(width * (0.2 + i * 0.3), height * 0.5));
+    }
+
+    let isDragging = false;
+    let dragSpecimen = null;
+
+    canvas.addEventListener('pointerdown', function(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      let found = null;
+      let minDist = 60;
+      for (let s of specimens) {
+        const dx = s.x - x;
+        const dy = s.y - y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < minDist) {
+          minDist = dist;
+          found = s;
+        }
+      }
+
+      if (found) {
+        dragSpecimen = found;
+        isDragging = true;
+      } else {
+        const newS = createSpecimen(x, y);
+        specimens.push(newS);
+        dragSpecimen = newS;
+        isDragging = true;
+      }
+    });
+
+    canvas.addEventListener('pointermove', function(e) {
+      if (isDragging && dragSpecimen) {
+        const rect = canvas.getBoundingClientRect();
+        dragSpecimen.x = e.clientX - rect.left;
+        dragSpecimen.y = e.clientY - rect.top;
+      }
+    });
+
+    window.addEventListener('pointerup', function() {
+      isDragging = false;
+      dragSpecimen = null;
+    });
+
+    document.getElementById('btn-spawn').addEventListener('click', function() {
+      specimens.push(createSpecimen(width * (0.2 + Math.random() * 0.6), height * (0.2 + Math.random() * 0.6)));
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', function() {
+      specimens = [];
+    });
+
+    function drawGrid() {
+      ctx.strokeStyle = '#e7e5e4';
+      ctx.lineWidth = 1;
+      const gridSize = 40;
+      ctx.beginPath();
+      for (let x = 0; x < width; x += gridSize) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = 0; y < height; y += gridSize) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+    }
+
+    function render() {
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillRect(0, 0, width, height);
+
+      drawGrid();
+
+      const time = performance.now() * 0.002;
+      for (let s of specimens) {
+        updateSpecimen(s, time);
+
+        for (let arm of s.arms) {
+          for (let i = 0; i < arm.joints.length; i++) {
+            const j = arm.joints[i];
+            ctx.fillStyle = i % 2 === 0 ? '#1d4ed8' : '#e11d48';
+            if (i === arm.joints.length - 1) ctx.fillStyle = '#eab308';
+            ctx.beginPath();
+            ctx.arc(j.x, j.y, Math.max(2, 8 - i * 0.4), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#1c1917';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            if (i > 0) {
+              const prev = arm.joints[i - 1];
+              ctx.strokeStyle = '#1c1917';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(prev.x, prev.y);
+              ctx.lineTo(j.x, j.y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        ctx.fillStyle = '#1c1917';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fafaf9';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
