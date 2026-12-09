@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Nagbabagang Luha Drama Archive</title>
+  <style>
+    body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 2rem; }
+    .container { max-width: 700px; margin: 0 auto; background: #1e293b; padding: 2rem; border-radius: 12px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    h1 { color: #f59e0b; margin-top: 0; text-align: center; }
+    .subtitle { color: #38bdf8; text-align: center; margin-bottom: 2rem; font-size: 0.9rem; }
+    .slot-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 1.5rem; }
+    .slot { width: 100px; height: 50px; background: #0f172a; border: 2px solid #475569; color: #f59e0b; font-size: 1rem; font-weight: bold; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .btn { display: block; width: 100%; background: #f59e0b; color: #0b1020; border: none; padding: 0.75rem; font-size: 1rem; font-weight: bold; border-radius: 8px; cursor: pointer; }
+    .btn:hover { background: #d97706; }
+    .log-box { margin-top: 1.5rem; background: #0f172a; padding: 1rem; border-radius: 8px; height: 150px; overflow-y: auto; font-size: 0.85rem; border: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Nagbabagang Luha Drama Archive</h1>
+    <div class="subtitle">Vintage Mastermind Codebreaker meets Philippine Dramatic Intensity</div>
+    <div class="slot-row">
+      <div class="slot" onclick="cycleSlot(0)" id="slot-0">TEARS</div>
+      <div class="slot" onclick="cycleSlot(1)" id="slot-1">FIRE</div>
+      <div class="slot" onclick="cycleSlot(2)" id="slot-2">PRIDE</div>
+      <div class="slot" onclick="cycleSlot(3)" id="slot-3">VOWS</div>
+    </div>
+    <button class="btn" onclick="evaluateGuess()">Decode Dramatic Sequence</button>
+    <div class="log-box" id="logBox">System initialized. Click slots to cycle words and test emotional resonance.</div>
+  </div>
+  <script>
+    const words = ['TEARS', 'FIRE', 'PRIDE', 'VOWS', 'PAIN', 'WATER', 'FATE', 'BOND'];
+    const currentGuess = [0, 1, 2, 3];
+    const secret = [0, 1, 2, 3];
+
+    function cycleSlot(index) {
+      currentGuess[index] = (currentGuess[index] + 1) % words.length;
+      document.getElementById('slot-' + index).innerText = words[currentGuess[index]];
+    }
+
+    function evaluateGuess() {
+      let exact = 0;
+      let partial = 0;
+      const sCopy = [...secret];
+      const gCopy = [...currentGuess];
+
+      for (let i = 0; i < 4; i++) {
+        if (gCopy[i] === sCopy[i]) {
+          exact++;
+          sCopy[i] = null;
+          gCopy[i] = null;
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        if (gCopy[i] !== null) {
+          const idx = sCopy.indexOf(gCopy[i]);
+          if (idx !== -1) {
+            partial++;
+            sCopy[idx] = null;
+          }
+        }
+      }
+      const score = (exact * 25) + (partial * 10);
+      const log = document.getElementById('logBox');
+      const guessStr = currentGuess.map(i => words[i]).join(', ');
+      log.innerHTML += `<div>Guess [${guessStr}] -> Exact: ${exact}, Partial: ${partial}, Score: ${score}</div>`;
+      log.scrollTop = log.scrollHeight;
+    }
+  </script>
+</body>
+</html>
