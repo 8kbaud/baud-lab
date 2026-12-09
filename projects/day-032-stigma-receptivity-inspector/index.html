@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Stigma Receptivity Inspector</title>
+  <style>
+    body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 20px; }
+    header { border-bottom: 2px solid #38bdf8; padding-bottom: 10px; margin-bottom: 20px; }
+    h1 { color: #f59e0b; margin: 0 0 5px 0; font-size: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+    .panel { background: #111827; border: 1px solid #1f2937; padding: 15px; border-radius: 6px; }
+    label { display: block; margin-top: 10px; font-size: 0.85rem; color: #94a3b8; }
+    input[type=range] { width: 100%; margin-top: 5px; accent-color: #f59e0b; }
+    canvas { background: #030712; border: 1px solid #1e293b; display: block; width: 100%; max-height: 450px; border-radius: 4px; }
+    .telemetry { margin-top: 15px; font-size: 0.9rem; padding: 10px; background: #0f172a; border-left: 3px solid #38bdf8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Stigma Receptivity Inspector</h1>
+    <div>Botanical Pollen Adhesion & Germination Simulator (Workbench Day 32)</div>
+  </header>
+  <div class="grid">
+    <div class="panel">
+      <h3>Stigma Parameters</h3>
+      <label>Surface Moisture: <span id="mVal">65</span>%</label>
+      <input type="range" id="moisture" min="0" max="100" value="65">
+      
+      <label>Exudate pH: <span id="pVal">6.8</span></label>
+      <input type="range" id="pH" min="0" max="14" step="0.1" value="6.8">
+      
+      <label>Genetic Compatibility: <span id="cVal">0.9</span></label>
+      <input type="range" id="compat" min="0" max="1" step="0.05" value="0.9">
+      
+      <div class="telemetry">
+        <div>Index: <strong id="idxOut" style="color:#f59e0b;">0</strong></div>
+        <div>Status: <strong id="statOut" style="color:#38bdf8;">Initializing</strong></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Microscopic Stigma Surface & Pollen Grain Interaction</h3>
+      <canvas id="simCanvas" width="600" height="400"></canvas>
+    </div>
+  </div>
+  <script type="module">
+    import { calculateReceptivity } from './app.mjs';
+
+    const mRange = document.getElementById('moisture');
+    const pRange = document.getElementById('pH');
+    const cRange = document.getElementById('compat');
+    const mVal = document.getElementById('mVal');
+    const pVal = document.getElementById('pVal');
+    const cVal = document.getElementById('cVal');
+    const idxOut = document.getElementById('idxOut');
+    const statOut = document.getElementById('statOut');
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let grains = Array.from({ length: 25 }, (_, i) => ({
+      x: Math.random() * 550 + 25,
+      y: Math.random() * 350 + 25,
+      vx: (Math.random() - 0.5) * 0.8,
+      vy: (Math.random() - 0.5) * 0.8,
+      radius: Math.random() * 4 + 3
+    }));
+
+    function update() {
+      const m = parseFloat(mRange.value);
+      const p = parseFloat(pRange.value);
+      const c = parseFloat(cRange.value);
+
+      mVal.textContent = m;
+      pVal.textContent = p;
+      cVal.textContent = c;
+
+      const res = calculateReceptivity(m, p, c);
+      idxOut.textContent = res.germinationIndex;
+      statOut.textContent = res.status;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw Starrett-inspired drafting guides / grid
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // Draw Stigma Papillae Zone
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(300, 200, 140, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Draw Pollen Grains & Tubes
+      grains.forEach(g => {
+        g.x += g.vx;
+        g.y += g.vy;
+        if (g.x < 20 || g.x > canvas.width - 20) g.vx *= -1;
+        if (g.y < 20 || g.y > canvas.height - 20) g.vy *= -1;
+
+        const dist = Math.hypot(g.x - 300, g.y - 200);
+        const adhered = dist <= 140;
+
+        ctx.fillStyle = adhered ? '#f59e0b' : '#64748b';
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (adhered && res.germinationIndex > 50) {
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(g.x, g.y);
+          ctx.lineTo(300, 200);
+          ctx.stroke();
+        }
+      });
+
+      requestAnimationFrame(update);
+    }
+
+    mRange.addEventListener('input', update);
+    pRange.addEventListener('input', update);
+    cRange.addEventListener('input', update);
+
+    update();
+  </script>
+</body>
+</html>
