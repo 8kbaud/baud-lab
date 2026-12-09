@@ -1,0 +1,5 @@
+export function calculateRotationTorque(massKg, radiusMeters, frictionCoefficient) { if (massKg < 0 || radiusMeters < 0 || frictionCoefficient < 0) { throw new Error('Parameters must be non-negative'); } const normalForce = massKg * 9.81; const torque = normalForce * frictionCoefficient * (radiusMeters * (2/3)); return Number(torque.toFixed(4)); }
+
+export function snapToGridAngle(angleDegrees, detentCount = 8) { const step = 360 / detentCount; const nearest = Math.round(angleDegrees / step) * step; return (nearest % 360 + 360) % 360; }
+
+export function validateGridAnchor(x, y, rotationDeg, boardSize = 400) { const rad = (rotationDeg * Math.PI) / 180; const cx = boardSize / 2; const dx = x - cx; const dy = y - cx; const rx = dx * Math.cos(rad) - dy * Math.sin(rad) + cx; const ry = dx * Math.sin(rad) + dy * Math.cos(rad) + cx; return { rx: Number(rx.toFixed(2)), ry: Number(ry.toFixed(2)), withinBounds: rx >= 0 && rx <= boardSize && ry >= 0 && ry <= boardSize }; }
