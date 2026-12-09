@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>772 Treasure Coast Compass</title>
+  <style>
+    body { background: #0b1020; color: #f1f5f9; font-family: monospace; margin: 0; padding: 20px; }
+    header { border-bottom: 2px solid #38bdf8; padding-bottom: 10px; margin-bottom: 20px; }
+    h1 { color: #f59e0b; margin: 0; font-size: 1.8rem; }
+    .container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .panel { background: #111827; border: 1px solid #1e293b; padding: 20px; border-radius: 8px; }
+    canvas { background: #070a14; border: 1px solid #38bdf8; display: block; margin: 10px auto; border-radius: 4px; }
+    button { background: #f59e0b; color: #0b1020; border: none; padding: 8px 16px; font-weight: bold; cursor: pointer; border-radius: 4px; }
+    button:hover { background: #fbbf24; }
+    input, select { background: #1f2937; color: #f1f5f9; border: 1px solid #38bdf8; padding: 6px; border-radius: 4px; margin-right: 8px; }
+    .log-box { background: #030712; padding: 10px; height: 120px; overflow-y: auto; border: 1px solid #1e293b; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Area Code 772 Draftsman Compass & Code Auditor</h1>
+    <p>Baud's Den Workbench &bull; Day 33 Generative Visualizer</p>
+  </header>
+  <div class="container">
+    <div class="panel">
+      <h2>Starrett Compass Geometry</h2>
+      <canvas id="compassCanvas" width="380" height="380"></canvas>
+      <div>
+        <label>Radius: <input type="range" id="radiusRange" min="20" max="160" value="90"></label>
+        <label>Angle: <input type="range" id="angleRange" min="0" max="360" value="45"></label>
+      </div>
+      <p id="geomReadout">Span X: 0 | Span Y: 0 | Perimeter: 0</p>
+    </div>
+    <div class="panel">
+      <h2>772 Node Deductive Lock</h2>
+      <p>Crack the 4-digit Treasure Coast coordinate code (Digits from 7, 7, 2, etc.):</p>
+      <div>
+        <input type="text" id="guessInput" maxlength="4" value="7727" style="width: 80px;">
+        <button id="guessBtn">Test Combination</button>
+      </div>
+      <h3>Feedback Log:</h3>
+      <div id="logBox" class="log-box">System initialized. Ready for calibration guess...</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { REGIONS, calculateCompassSpan, evaluateDeductiveCode } from './app.mjs';
+
+    const canvas = document.getElementById('compassCanvas');
+    const ctx = canvas.getContext('2d');
+    const radiusRange = document.getElementById('radiusRange');
+    const angleRange = document.getElementById('angleRange');
+    const geomReadout = document.getElementById('geomReadout');
+    const guessInput = document.getElementById('guessInput');
+    const guessBtn = document.getElementById('guessBtn');
+    const logBox = document.getElementById('logBox');
+
+    const secretCode = '7727';
+
+    function drawCompass() {
+      const r = parseInt(radiusRange.value);
+      const angle = parseInt(angleRange.value);
+      const span = calculateCompassSpan(r, angle);
+
+      geomReadout.textContent = `Span X: ${span.spanX} | Span Y: ${span.spanY} | Perimeter: ${span.perimeter}`;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Draw grid
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(190, 0); ctx.lineTo(190, 380);
+      ctx.moveTo(0, 190); ctx.lineTo(380, 190);
+      ctx.stroke();
+
+      // Draw compass arc
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(190, 190, r, 0, (angle * Math.PI) / 180);
+      ctx.stroke();
+
+      // Draw arms
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(190, 190);
+      ctx.lineTo(190 + span.spanX, 190 + span.spanY);
+      ctx.stroke();
+
+      // Draw region dots
+      REGionsDraw();
+    }
+
+    function REGionsDraw() {
+      ctx.fillStyle = '#f59e0b';
+      REGIONS.forEach((reg, i) => {
+        const x = 190 + (reg.lon + 80.4) * 400;
+        const y = 190 - (reg.lat - 27.4) * 400;
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = '10px monospace';
+        ctx.fillText(reg.name, x + 8, y + 3);
+        ctx.fillStyle = '#f59e0b';
+      });
+    }
+
+    radiusRange.addEventListener('input', drawCompass);
+    angleRange.addEventListener('input', drawCompass);
+
+    guessBtn.addEventListener('click', () => {
+      const guess = guessInput.value;
+      if (guess.length !== 4) {
+        logBox.innerHTML += `<br><span style="color:#ef4444;">Error: Enter exactly 4 digits.</span>`;
+        return;
+      }
+      const res = evaluateDeductiveCode(secretCode, guess);
+      const color = res.solved ? '#22c55e' : '#f59e0b';
+      logBox.innerHTML += `<br><span style="color:${color};">Guess ${guess} -> Exact: ${res.exact}, Partial: ${res.partial} ${res.solved ? '[SOLVED]' : ''}</span>`;
+      logBox.scrollTop = logBox.scrollHeight;
+    });
+
+    drawCompass();
+  </script>
+</body>
+</html>
