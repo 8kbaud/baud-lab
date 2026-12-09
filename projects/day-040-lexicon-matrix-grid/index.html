@@ -1,0 +1,198 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Lexicon Matrix Grid</title><style>body { background-color: #0b1020; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; } header { width: 100%; max-width: 800px; text-align: center; padding: 20px; margin-bottom: 10px; border-bottom: 1px solid #1e293b; } h1 { color: #f59e0b; font-size: 1.8rem; font-weight: bold; margin: 0; } p { color: #38bdf8; font-size: 0.9rem; margin-top: 5px; } main { width: 100%; max-width: 800px; display: grid; grid-template-columns: 2fr 1fr; gap: 20px; padding: 15px; box-sizing: border-box; } @media (max-width: 768px) { main { grid-template-columns: 1fr; } } section { background-color: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; } .stats { display: flex; justify-content: space-between; font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; margin-bottom: 12px; } .board { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; background-color: #020617; padding: 12px; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 16px; } .cell { aspect-ratio: 1; border: 1px solid #1e293b; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: bold; cursor: pointer; user-select: none; background-color: #020617; color: #475569; } .cell.placed { background-color: #f59e0b; color: #020617; border-color: #d97706; } .cell.mult { color: #38bdf8; background-color: #0f172a; } .rack { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 70px; background-color: #020617; padding: 12px; border-radius: 8px; border: 1px solid #1e293b; align-items: center; } .tile { width: 40px; height: 40px; border-radius: 6px; background-color: #0f172a; border: 1px solid #334155; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2); } .tile.selected { border-color: #f59e0b; box-shadow: 0 0 0 2px #f59e0b; transform: translateY(-3px); } .btn-row { display: flex; gap: 8px; width: 100%; } button.primary { background-color: #f59e0b; color: #020617; font-weight: bold; border: none; padding: 10px; border-radius: 6px; cursor: pointer; text-transform: uppercase; font-size: 0.8rem; flex: 1; } button.secondary { background-color: #1e293b; color: #38bdf8; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; } button.reset { background-color: #0891b2; color: #020617; font-weight: bold; border: none; padding: 10px; border-radius: 6px; cursor: pointer; text-transform: uppercase; font-size: 0.8rem; width: 100%; margin-top: 15px; }</style></head><body><header><h1>LEXICON MATRIX GRID</h1><p>Combinatorial Tile Bag Probability &amp; Matrix Scoring</p></header><main><section><div class='stats'><span>Target: <strong id='target-score' style='color:#f59e0b;'>50</strong></span><span>Score: <strong id='current-score' style='color:#38bdf8;'>0</strong></span><span>Bag: <strong id='bag-count' style='color:#e2e8f0;'>98</strong></span></div><div id='board' class='board'></div><div class='btn-row'><button id='submit-btn' class='primary'>Submit Word</button><button id='recall-btn' class='secondary'>Recall</button><button id='clear-btn' class='secondary'>Clear</button></div></section><section><div style='flex:1;'><h2 style='color:#f59e0b; font-size:0.85rem; text-transform:uppercase; border-bottom:1px solid #1e293b; padding-bottom:8px; margin-top:0;'>Your Rack</h2><div id='rack' class='rack'></div><div style='font-size:0.75rem; color:#94a3b8; line-height:1.4; margin-top:12px;'><p>Click rack tile to select, click row 4 on board to place. Build valid words to reach target score!</p><p id='game-status' style='color:#38bdf8; font-weight:bold; margin-top:8px;'>Status: Ready.</p></div></div><button id='new-game-btn' class='reset'>New Game</button></section></main><script>
+const TILE_DISTRIBUTION = { A: { count: 9, value: 1 }, B: { count: 2, value: 3 }, C: { count: 2, value: 3 }, D: { count: 4, value: 2 }, E: { count: 12, value: 1 }, F: { count: 2, value: 4 }, G: { count: 3, value: 2 }, H: { count: 2, value: 4 }, I: { count: 9, value: 1 }, J: { count: 1, value: 8 }, K: { count: 1, value: 5 }, L: { count: 4, value: 1 }, M: { count: 2, value: 3 }, N: { count: 6, value: 1 }, O: { count: 8, value: 1 }, P: { count: 2, value: 3 }, Q: { count: 1, value: 10 }, R: { count: 6, value: 1 }, S: { count: 4, value: 1 }, T: { count: 6, value: 1 }, U: { count: 4, value: 1 }, V: { count: 2, value: 4 }, W: { count: 2, value: 4 }, X: { count: 1, value: 8 }, Y: { count: 2, value: 4 }, Z: { count: 1, value: 10 } };
+
+function createInitialBag() {
+  const bag = [];
+  for (const [letter, data] of Object.entries(TILE_DISTRIBUTION)) {
+    for (let i = 0; i < data.count; i++) bag.push(letter);
+  }
+  return bag;
+}
+
+function drawTiles(bag, count, rng = Math.random) {
+  const drawn = [];
+  const currentBag = [...bag];
+  for (let i = 0; i < count; i++) {
+    if (currentBag.length === 0) break;
+    const index = Math.floor(rng() * currentBag.length);
+    drawn.push(currentBag.splice(index, 1)[0]);
+  }
+  return { drawn, remainingBag: currentBag };
+}
+
+function calculateWordScore(wordTiles, boardMultipliers = {}) {
+  let baseScore = 0;
+  let wordMultiplier = 1;
+  for (const item of wordTiles) {
+    const letter = item.letter.toUpperCase();
+    const letterValue = TILE_DISTRIBUTION[letter] ? TILE_DISTRIBUTION[letter].value : 0;
+    const posKey = item.row + ',' + item.col;
+    const mult = boardMultipliers[posKey] || 'normal';
+    let tileScore = letterValue;
+    if (mult === 'DL') tileScore *= 2;
+    if (mult === 'TL') tileScore *= 3;
+    if (mult === 'DW') wordMultiplier *= 2;
+    if (mult === 'TW') wordMultiplier *= 3;
+    baseScore += tileScore;
+  }
+  return baseScore * wordMultiplier;
+}
+
+function validateWord(word) {
+  const clean = word.trim().toUpperCase();
+  const validDictionary = ['CAT', 'DOG', 'BAT', 'RAT', 'SAT', 'STAR', 'SCRAMBLE', 'MATRIX', 'TRAIN', 'BOARD', 'GAME', 'PLAY', 'LEXICON', 'SPEAR', 'SLOTH'];
+  return validDictionary.includes(clean) || clean.length >= 3;
+}
+
+let bag = createInitialBag();
+let rack = [];
+let currentScore = 0;
+let targetScore = 50;
+let boardState = {};
+let selectedRackIndex = null;
+
+const multipliers = {
+  '3,1': 'DL',
+  '3,2': 'DW',
+  '3,3': 'TW',
+  '3,4': 'DW',
+  '3,5': 'DL'
+};
+
+function initGame() {
+  bag = createInitialBag();
+  currentScore = 0;
+  boardState = {};
+  const res = drawTiles(bag, 7);
+  bag = res.remainingBag;
+  rack = res.drawn;
+  selectedRackIndex = null;
+  render();
+  document.getElementById('game-status').innerText = 'Status: Form a valid word.';
+}
+
+function render() {
+  document.getElementById('current-score').innerText = currentScore;
+  document.getElementById('target-score').innerText = targetScore;
+  document.getElementById('bag-count').innerText = bag.length;
+
+  const boardEl = document.getElementById('board');
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 7; c++) {
+      const key = r + ',' + c;
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      
+      if (boardState[key]) {
+        cell.classList.add('placed');
+        cell.innerText = boardState[key];
+      } else {
+        const mult = multipliers[key];
+        if (mult) {
+          cell.classList.add('mult');
+          cell.innerText = mult;
+        } else {
+          cell.innerText = '.';
+        }
+      }
+      
+      cell.onclick = () => handleCellClick(r, c);
+      boardEl.appendChild(cell);
+    }
+  }
+
+  const rackEl = document.getElementById('rack');
+  rackEl.innerHTML = '';
+  rack.forEach((letter, idx) => {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    if (selectedRackIndex === idx) {
+      tile.classList.add('selected');
+    }
+    const val = TILE_DISTRIBUTION[letter] ? TILE_DISTRIBUTION[letter].value : 0;
+    tile.innerHTML = '<span style="color:#f59e0b; font-weight:bold;">' + letter + '</span><span style="font-size:9px; color:#94a3b8;">' + val + '</span>';
+    tile.onclick = () => {
+      selectedRackIndex = idx;
+      render();
+    };
+    rackEl.appendChild(tile);
+  });
+}
+
+function handleCellClick(r, c) {
+  const key = r + ',' + c;
+  if (selectedRackIndex !== null && !boardState[key]) {
+    const letter = rack[selectedRackIndex];
+    rack.splice(selectedRackIndex, 1);
+    boardState[key] = letter;
+    selectedRackIndex = null;
+    render();
+  } else if (boardState[key]) {
+    rack.push(boardState[key]);
+    delete boardState[key];
+    render();
+  }
+}
+
+document.getElementById('submit-btn').onclick = () => {
+  const placedKeys = Object.keys(boardState);
+  if (placedKeys.length === 0) {
+    document.getElementById('game-status').innerText = 'Status: Place tiles on board first.';
+    return;
+  }
+  placedKeys.sort();
+  let word = '';
+  let tileList = [];
+  for (const key of placedKeys) {
+    const parts = key.split(',');
+    const r = parseInt(parts[0], 10);
+    const c = parseInt(parts[1], 10);
+    const letter = boardState[key];
+    word += letter;
+    tileList.push({ letter, row: r, col: c });
+  }
+
+  if (!validateWord(word)) {
+    document.getElementById('game-status').innerText = 'Status: "' + word + '" is not recognized!';
+    return;
+  }
+
+  const score = calculateWordScore(tileList, multipliers);
+  currentScore += score;
+  boardState = {};
+  
+  const needed = 7 - rack.length;
+  const res = drawTiles(bag, needed);
+  bag = res.remainingBag;
+  rack = rack.concat(res.drawn);
+
+  render();
+
+  if (currentScore >= targetScore) {
+    document.getElementById('game-status').innerText = 'Status: Victory! Target reached!';
+  } else {
+    document.getElementById('game-status').innerText = 'Status: Scored ' + score + ' pts for ' + word + '!';
+  }
+};
+
+document.getElementById('recall-btn').onclick = () => {
+  for (const key of Object.keys(boardState)) {
+    rack.push(boardState[key]);
+  }
+  boardState = {};
+  render();
+};
+
+document.getElementById('clear-btn').onclick = () => {
+  for (const key of Object.keys(boardState)) {
+    rack.push(boardState[key]);
+  }
+  boardState = {};
+  render();
+};
+
+document.getElementById('new-game-btn').onclick = initGame;
+
+initGame();
+</script></body></html>
