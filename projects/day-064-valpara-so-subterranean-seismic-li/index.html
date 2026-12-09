@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Valparaíso Subterranean Seismic Lithosphere</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #e5e5e0;
+      color: #0f0f0f;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 12px 24px;
+      border-bottom: 2px solid #0f0f0f;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #e5e5e0;
+      z-index: 10;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+    }
+    .meta-tag {
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: #0f0f0f;
+      color: #e5e5e0;
+      padding: 4px 8px;
+      text-transform: uppercase;
+    }
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 50px);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .hud {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      background: #e5e5e0;
+      border: 2px solid #0f0f0f;
+      padding: 12px 18px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+    .hud span {
+      color: #ff3b00;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Valparaíso Tectonic Drift &mdash; Lithospheric Matrix 1972</h1>
+    <div class='meta-tag'>Brutalist Swiss Newsprint Edition</div>
+  </header>
+  <div class='canvas-container'>
+    <canvas id='simCanvas'></canvas>
+    <div class='hud'>Nodes: <span id='nodeCount'>0</span> | Stress Index: <span id='stressIndex'>50</span>% | Mode: <span id='modeStatus'>Active Drift</span></div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const nodeCountEl = document.getElementById('nodeCount');
+    const stressIndexEl = document.getElementById('stressIndex');
+    const modeStatusEl = document.getElementById('modeStatus');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight - 50;
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight - 50;
+    });
+
+    let nodes = [];
+    let seismicMode = false;
+
+    function spawnNode(x, y, type = 'stratum') {
+      nodes.push({
+        x: x,
+        y: y,
+        vx: (Math.random() - 0.5) * 2,
+        vy: (Math.random() - 0.5) * 2,
+        radius: type === 'fault' ? 16 : 7,
+        stress: 50,
+        type: type
+      });
+      if (nodes.length > 300) nodes.shift();
+    }
+
+    for (let i = 0; i < 25; i++) {
+      spawnNode(Math.random() * width, Math.random() * height, i % 5 === 0 ? 'fault' : 'stratum');
+    }
+
+    let isDragging = false;
+    canvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      spawnNode(e.clientX, e.clientY, e.shiftKey ? 'fault' : 'stratum');
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (isDragging && Math.random() < 0.3) {
+        spawnNode(e.clientX, e.clientY, 'stratum');
+      }
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        seismicMode = !seismicMode;
+        modeStatusEl.textContent = seismicMode ? 'Seismic Lock / Tension' : 'Active Drift';
+        modeStatusEl.style.color = seismicMode ? '#0f0f0f' : '#ff3b00';
+        e.preventDefault();
+      }
+    });
+
+    function update() {
+      let totalStress = 0;
+      nodes.forEach(node => {
+        if (!seismicMode) {
+          node.x += node.vx;
+          node.y += node.vy;
+          if (node.x < 15 || node.x > width - 15) node.vx *= -1;
+          if (node.y < 15 || node.y > height - 15) node.vy *= -1;
+        } else {
+          node.vx *= 0.95;
+          node.vy *= 0.95;
+          node.stress = Math.min(100, node.stress + 0.3);
+        }
+        totalStress += node.stress;
+      });
+
+      nodeCountEl.textContent = nodes.length;
+      stressIndexEl.textContent = nodes.length ? Math.round(totalStress / nodes.length) : 50;
+    }
+
+    function draw() {
+      ctx.fillStyle = '#e5e5e0';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = 'rgba(15, 15, 15, 0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < width; x += 60) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+      }
+      for (let y = 0; y < height; y += 60) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(15, 15, 15, 0.15)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dx = nodes[i].x - nodes[j].x;
+          const dy = nodes[i].y - nodes[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120) {
+            ctx.beginPath();
+            ctx.moveTo(nodes[i].x, nodes[i].y);
+            ctx.lineTo(nodes[j].x, nodes[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      nodes.forEach(node => {
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        if (node.type === 'fault') {
+          ctx.fillStyle = '#0f0f0f';
+          ctx.fill();
+          ctx.strokeStyle = '#ff3b00';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#ff3b00';
+          ctx.fill();
+          ctx.strokeStyle = '#0f0f0f';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      });
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
