@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mastermind Cheyenne Gridiron</title>
+<style>
+  body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+  header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #1e293b; padding-bottom: 15px; width: 100%; max-width: 600px; }
+  h1 { color: #f59e0b; margin: 0 0 5px 0; font-size: 1.5rem; }
+  p { color: #94a3b8; font-size: 0.9rem; margin: 0; }
+  #game-container { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 20px; width: 100%; max-width: 600px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+  .board-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; background: #1e293b; padding: 8px 12px; border-radius: 6px; }
+  .pegs { display: flex; gap: 8px; }
+  .peg { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: bold; cursor: pointer; border: 2px solid transparent; }
+  .peg.RUN { background: #ef4444; color: #fff; }
+  .peg.PASS { background: #3b82f6; color: #fff; }
+  .peg.BLITZ { background: #f59e0b; color: #000; }
+  .peg.SCREEN { background: #10b981; color: #fff; }
+  .peg.ZONE { background: #8b5cf6; color: #fff; }
+  .peg.KICK { background: #ec4899; color: #fff; }
+  .feedback { display: flex; gap: 4px; align-items: center; font-size: 0.8rem; background: #0f172a; padding: 4px 8px; border-radius: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot.exact { background: #f59e0b; }
+  .dot.near { background: #38bdf8; }
+  .dot.empty { background: #334155; }
+  .controls { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; justify-content: center; }
+  button { background: #f59e0b; color: #0b1020; border: none; padding: 8px 16px; font-weight: bold; border-radius: 4px; cursor: pointer; font-family: monospace; }
+  button:hover { background: #d97706; }
+  #palette { display: flex; gap: 10px; margin-top: 15px; justify-content: center; }
+  .status-msg { margin-top: 15px; text-align: center; color: #38bdf8; font-weight: bold; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Mastermind Cheyenne Gridiron</h1>
+    <p>Day 13 Den Workbench | Vintage 1978 Logic Meets Cheyenne Warriors Football</p>
+  </header>
+
+  <div id="game-container">
+    <div id="board"></div>
+    
+    <div id="palette"></div>
+
+    <div class="controls">
+      <button id="submit-btn">Submit Play Call</button>
+      <button id="reset-btn">New Game</button>
+    </div>
+
+    <div id="status" class="status-msg">Crack the 4-play offensive sequence code!</div>
+  </div>
+
+  <script type="module">
+    import { PLAY_TYPES, generateSecretCode, evaluateGuess } from './app.mjs';
+
+    let secret = generateSecretCode();
+    let currentGuess = [PLAY_TYPES[0], PLAY_TYPES[0], PLAY_TYPES[0], PLAY_TYPES[0]];
+    let currentRow = 0;
+    const maxRows = 6;
+    let history = [];
+
+    const boardEl = document.getElementById('board');
+    const paletteEl = document.getElementById('palette');
+    const statusEl = document.getElementById('status');
+    const submitBtn = document.getElementById('submit-btn');
+    const resetBtn = document.getElementById('reset-btn');
+
+    function renderPalette() {
+      paletteEl.innerHTML = '';
+      PLAY_TYPES.forEach(type => {
+        const btn = document.createElement('div');
+        btn.className = `peg ${type}`;
+        btn.innerText = type[0];
+        btn.title = type;
+        btn.onclick = () => {
+          // rotate play type on click
+          const idx = PLAY_TYPES.indexOf(currentGuess[activeSlot]);
+          const nextIdx = (idx + 1) % PLAY_TYPES.length;
+          currentGuess[activeSlot] = PLAY_TYPES[nextIdx];
+          renderBoard();
+        };
+        paletteEl.appendChild(btn);
+      });
+    }
+
+    let activeSlot = 0;
+
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      for (let r = 0; r < maxRows; r++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'board-row';
+
+        const pegsDiv = document.createElement('div');
+        pegsDiv.className = 'pegs';
+
+        for (let c = 0; c < 4; c++) {
+          const pegDiv = document.createElement('div');
+          if (r === currentRow) {
+            pegDiv.className = `peg ${currentGuess[c]} ${c === activeSlot ? 'active' : ''}`;
+            pegDiv.style.border = c === activeSlot ? '2px solid #38bdf8' : '2px solid transparent';
+            pegDiv.onclick = () => {
+              activeSlot = c;
+              renderBoard();
+            };
+            pegDiv.innerText = currentGuess[c][0];
+          } else if (r < currentRow) {
+            const hist = history[r];
+            pegDiv.className = `peg ${hist.guess[c]}`;
+            pegDiv.innerText = hist.guess[c][0];
+          } else {
+            pegDiv.className = 'peg';
+            pegDiv.style.background = '#1e293b';
+          }
+          pegsDiv.appendChild(pegDiv);
+        }
+        rowDiv.appendChild(pegsDiv);
+
+        const fbDiv = document.createElement('div');
+        fbDiv.className = 'feedback';
+        if (r < currentRow) {
+          const { exact, near } = history[r].result;
+          for (let i = 0; i < exact; i++) {
+            const dot = document.createElement('span');
+            dot.className = 'dot exact';
+            fbDiv.appendChild(dot);
+          }
+          for (let i = 0; i < near; i++) {
+            const dot = document.createElement('span');
+            dot.className = 'dot near';
+            fbDiv.appendChild(dot);
+          }
+          if (exact === 0 && near === 0) {
+            fbDiv.innerText = 'No match';
+          }
+        } else {
+          fbDiv.innerText = r === currentRow ? 'Active Row' : 'Locked';
+        }
+        rowDiv.appendChild(fbDiv);
+        boardEl.appendChild(rowDiv);
+      }
+    }
+
+    submitBtn.onclick = () => {
+      if (currentRow >= maxRows) return;
+      const result = evaluateGuess(secret, currentGuess);
+      history.push({ guess: [...currentGuess], result });
+
+      if (result.exact === 4) {
+        statusEl.innerText = 'Victory! Cheyenne Warriors playbook sequence decoded!';
+        submitBtn.disabled = true;
+        currentRow = maxRows;
+      } else if (currentRow + 1 >= maxRows) {
+        statusEl.innerText = `Game Over! Secret code was: ${secret.join(', ')}`;
+        submitBtn.disabled = true;
+      } else {
+        currentRow++;
+        activeSlot = 0;
+        statusEl.innerText = `Attempt ${currentRow + 1} of ${maxRows}. Keep decoding!`;
+      }
+      renderBoard();
+    };
+
+    resetBtn.onclick = () => {
+      secret = generateSecretCode();
+      currentGuess = [PLAY_TYPES[0], PLAY_TYPES[0], PLAY_TYPES[0], PLAY_TYPES[0]];
+      currentRow = 0;
+      activeSlot = 0;
+      history = [];
+      submitBtn.disabled = false;
+      statusEl.innerText = 'New game started. Crack the 4-play offensive sequence!';
+      renderBoard();
+    };
+
+    renderPalette();
+    renderBoard();
+  </script>
+</body>
+</html>
