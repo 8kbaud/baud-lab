@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Knuth Errata Defender</title>
+<style>
+body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+.container { max-width: 600px; width: 100%; }
+h1 { color: #f59e0b; text-align: center; font-size: 1.5rem; margin-bottom: 5px; }
+.subtitle { color: #38bdf8; text-align: center; font-size: 0.9rem; margin-bottom: 20px; }
+.panel { background: #1e293b; border: 2px solid #334155; border-radius: 8px; padding: 15px; margin-bottom: 15px; }
+.stats { display: flex; justify-content: space-between; font-size: 1rem; margin-bottom: 10px; }
+.bar-container { background: #0f172a; height: 16px; border-radius: 8px; overflow: hidden; border: 1px solid #475569; }
+.bar-fill { background: #f59e0b; height: 100%; width: 50%; transition: width 0.2s; }
+.ticket-box { background: #0f172a; border: 1px dashed #f59e0b; padding: 15px; border-radius: 6px; text-align: center; min-height: 80px; display: flex; flex-direction: column; justify-content: center; align-items: center; margin-bottom: 15px; }
+.btn-group { display: flex; gap: 10px; justify-content: center; }
+button { background: #38bdf8; color: #0b1020; border: none; padding: 10px 20px; font-weight: bold; border-radius: 4px; cursor: pointer; font-family: monospace; }
+button:hover { background: #7dd3fc; }
+button.reject { background: #ef4444; color: #fff; }
+button.reject:hover { background: #f87171; }
+.log { font-size: 0.8rem; color: #94a3b8; max-height: 100px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div class='container'>
+<h1>Knuth Errata Defender</h1>
+<div class='subtitle'>Filter AI noise submissions & protect the Stanford volume queue!</div>
+<div class='panel'>
+<div class='stats'>
+<div>Score: <span id='scoreVal'>0</span></div>
+<div>Time: <span id='timeVal'>45</span>s</div>
+</div>
+<div style='margin-bottom: 5px; font-size: 0.85rem;'>AI Noise Bucket Level:</div>
+<div class='bar-container'><div id='bucketBar' class='bar-fill'></div></div>
+</div>
+<div class='panel' id='gameArea'>
+<div class='ticket-box' id='ticketText'>Click Start Game to begin filtering errata submissions.</div>
+<div class='btn-group' id='controls' style='display:none;'>
+<button id='approveBtn'>Approve Valid Bug</button>
+<button class='reject' id='rejectBtn'>Reject AI Noise</button>
+</div>
+<div style='text-align: center; margin-top: 15px;'><button id='startBtn'>Start Game</button></div>
+</div>
+<div class='panel'>
+<div style='font-size: 0.85rem; color: #f59e0b; margin-bottom: 5px;'>Activity Log:</div>
+<div class='log' id='logBox'>Ready at workbench...</div>
+</div>
+</div>
+<script>
+const tickets = [
+{ text: 'Page 142 typo in formula: lambda should be lambda^2.', isNoise: false },
+{ text: 'AI hallucinated theorem 4.2 missing infinite recursion.', isNoise: true },
+{ text: 'Duplicate report of page 12 footnote punctuation.', isNoise: true },
+{ text: 'Equation 8.1 sign error in coefficient multiplier.', isNoise: false },
+{ text: 'AI generated generic praise and claimed page 99 is sentient.', isNoise: true },
+{ text: 'Incorrect index reference on page 310.', isNoise: false },
+{ text: 'Spam submission containing LLM prompt leakage boilerplate.', isNoise: true }
+];
+
+let score = 0;
+let timeLeft = 45;
+let tokens = 30;
+let gameActive = false;
+let currentTicket = null;
+let timerInterval = null;
+let ticketInterval = null;
+
+const scoreVal = document.getElementById('scoreVal');
+const timeVal = document.getElementById('timeVal');
+const bucketBar = document.getElementById('bucketBar');
+const ticketText = document.getElementById('ticketText');
+const controls = document.getElementById('controls');
+const startBtn = document.getElementById('startBtn');
+const approveBtn = document.getElementById('approveBtn');
+const rejectBtn = document.getElementById('rejectBtn');
+const logBox = document.getElementById('logBox');
+
+function log(msg) {
+logBox.innerHTML += '<br>' + msg;
+logBox.scrollTop = logBox.scrollHeight;
+}
+
+function updateUI() {
+scoreVal.textContent = score;
+timeVal.textContent = timeLeft;
+bucketBar.style.width = tokens + '%';
+if (tokens > 75) bucketBar.style.background = '#ef4444';
+else if (tokens > 45) bucketBar.style.background = '#f59e0b';
+else bucketBar.style.background = '#38bdf8';
+}
+
+function spawnTicket() {
+if (!gameActive) return;
+currentTicket = tickets[Math.floor(Math.random() * tickets.length)];
+ticketText.textContent = currentTicket.text;
+}
+
+function handleChoice(userRejected) {
+if (!gameActive || !currentTicket) return;
+const isNoise = currentTicket.isNoise;
+let deltaScore = 0;
+let deltaTokens = 0;
+
+if (isNoise && userRejected) {
+deltaScore = 15;
+deltaTokens = -15;
+log('Correctly rejected AI noise.');
+} else if (!isNoise && !userRejected) {
+deltaScore = 25;
+deltaTokens = -10;
+log('Correctly approved valid bug.');
+} else if (isNoise && !userRejected) {
+deltaScore = -20;
+deltaTokens = 25;
+log('MISTAKE: Approved AI noise!');
+} else {
+deltaScore = -15;
+deltaTokens = 15;
+log('MISTAKE: Rejected valid bug!');
+}
+
+score = Math.max(0, score + deltaScore);
+tokens = Math.max(0, Math.min(100, tokens + deltaTokens));
+updateUI();
+
+if (tokens >= 100) {
+endGame(false, 'Bucket overflow! AI noise crashed the curation queue.');
+} else {
+spawnTicket();
+}
+}
+
+function startGame() {
+score = 0;
+timeLeft = 45;
+tokens = 30;
+gameActive = true;
+startBtn.style.display = 'none';
+controls.style.display = 'flex';
+log("Game started! Protect Knuth's queue.");
+updateUI();
+spawnTicket();
+
+timerInterval = setInterval(() => {
+timeLeft--;
+updateUI();
+if (timeLeft <= 0) {
+endGame(true, 'Time up! You successfully defended the lectures!');
+}
+}, 1000);
+
+ticketInterval = setInterval(() => {
+if (gameActive) {
+tokens = Math.min(100, tokens + 5);
+updateUI();
+if (tokens >= 100) {
+endGame(false, 'Queue overflow from background AI spam!');
+}
+}
+}, 2500);
+}
+
+function endGame(won, message) {
+gameActive = false;
+clearInterval(timerInterval);
+clearInterval(ticketInterval);
+controls.style.display = 'none';
+startBtn.style.display = 'block';
+ticketText.textContent = (won ? 'VICTORY! ' : 'GAME OVER! ') + message + ' Final Score: ' + score;
+log(message);
+}
+
+startBtn.addEventListener('click', startGame);
+approveBtn.addEventListener('click', () => handleChoice(false));
+rejectBtn.addEventListener('click', () => handleChoice(true));
+</script>
+</body>
+</html>
