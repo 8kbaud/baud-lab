@@ -1,0 +1,291 @@
+<DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Sonzogno Opera Resonance Grid</title>
+<style>
+body {
+  background-color: #1c1613;
+  color: #f3ead8;
+  font-family: Georgia, serif;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  color: #d4a34a;
+  font-size: 1.8rem;
+  margin-bottom: 5px;
+  text-align: center;
+}
+.subtitle {
+  font-style: italic;
+  color: #b09778;
+  margin-bottom: 20px;
+  font-size: 0.95rem;
+  text-align: center;
+}
+.panel {
+  background: #2a211b;
+  border: 3px solid #d4a34a;
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 640px;
+  width: 100%;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+canvas {
+  background: #110d0b;
+  border: 2px solid #d4a34a;
+  border-radius: 4px;
+  width: 100%;
+  height: 140px;
+}
+.grid-container {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.act-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.act-header {
+  text-align: center;
+  color: #d4a34a;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+pad {
+  background: #3b2f27;
+  border: 1px solid #705844;
+  height: 40px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+pad.active {
+  background: #d4a34a;
+  border-color: #f3ead8;
+  box-shadow: 0 0 8px #d4a34a;
+}
+pad.current {
+  border-color: #ffffff;
+}
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-top: 1px solid #4a3b31;
+  padding-top: 15px;
+}
+button {
+  background: #d4a34a;
+  color: #1c1613;
+  border: none;
+  padding: 10px 20px;
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: Georgia, serif;
+}
+button:hover {
+  background: #f3ead8;
+}
+.knob-group {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+label {
+  font-size: 0.85rem;
+  color: #b09778;
+}
+select {
+  background: #3b2f27;
+  color: #f3ead8;
+  border: 1px solid #d4a34a;
+  padding: 5px;
+  border-radius: 4px;
+  font-family: Georgia, serif;
+}
+</style>
+</head>
+<body>
+
+<h1>Sonzogno Opera Resonance Grid</h1>
+<div class='subtitle'>Baud's Den Workbench &bull; Day 4 &bull; Analog Walnut &amp; Brushed Brass</div>
+
+<div class='panel'>
+  <canvas id='osc' width='600' height='140'></canvas>
+  
+  <div class='grid-container' id='grid'></div>
+
+  <div class='controls'>
+    <button id='playBtn'>Play / Pause Opera</button>
+    <div class='knob-group'>
+      <div>
+        <label for='waveSelect'>Timbre:</label>
+        <select id='waveSelect'>
+          <option value='sine'>Sine Aria</option>
+          <option value='triangle' selected>Triangle Choir</option>
+          <option value='sawtooth'>Sawtooth Brass</option>
+          <option value='square'>Square Libretto</option>
+        </select>
+      </div>
+      <div>
+        <label for='tempoRange'>Tempo:</label>
+        <input type='range' id='tempoRange' min='60' max='180' value='120'>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOTES = [523.25, 440.00, 349.23, 293.66, 220.00];
+let gridState = Array(5).fill(0).map(() => Array(5).fill(false));
+let currentStep = 0;
+let isPlaying = false;
+let timer = null;
+let audioCtx = null;
+let analyser = null;
+
+const gridEl = document.getElementById('grid');
+for (let act = 0; act < 5; act++) {
+  const col = document.createElement('div');
+  col.className = 'act-column';
+  const header = document.createElement('div');
+  header.className = 'act-header';
+  header.textContent = 'Act ' + (act + 1);
+  col.appendChild(header);
+
+  for (let pitch = 0; pitch < 5; pitch++) {
+    const pad = document.createElement('pad');
+    pad.dataset.act = act;
+    pad.dataset.pitch = pitch;
+    pad.addEventListener('click', () => {
+      gridState[act][pitch] = !gridState[act][pitch];
+      pad.classList.toggle('active', gridState[act][pitch]);
+    });
+    col.appendChild(pad);
+  }
+  gridEl.appendChild(col);
+}
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.connect(audioCtx.destination);
+  }
+}
+
+function playTone(freq, type) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+  gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+
+  osc.connect(gain);
+  gain.connect(analyser);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.3);
+}
+
+function stepSequence() {
+  const pads = document.querySelectorAll('pad');
+  pads.forEach(p => p.classList.remove('current'));
+
+  const type = document.getElementById('waveSelect').value;
+  for (let pitch = 0; pitch < 5; pitch++) {
+    if (gridState[currentStep][pitch]) {
+      playTone(NOTES[pitch], type);
+      const pad = document.querySelector('pad[data-act=\'' + currentStep + '\'][data-pitch=\'' + pitch + '\']');
+      if (pad) pad.classList.add('current');
+    }
+  }
+
+  currentStep = (currentStep + 1) % 5;
+}
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  initAudio();
+  isPlaying = !isPlaying;
+  const btn = document.getElementById('playBtn');
+  if (isPlaying) {
+    btn.textContent = 'Stop Opera';
+    const tempo = parseInt(document.getElementById('tempoRange').value, 10);
+    const interval = (60 / tempo) * 500;
+    timer = setInterval(stepSequence, interval);
+  } else {
+    btn.textContent = 'Play / Pause Opera';
+    clearInterval(timer);
+  }
+});
+
+const canvas = document.getElementById('osc');
+const canvasCtx = canvas.getContext('2d');
+
+function drawVisualizer() {
+  requestAnimationFrame(drawVisualizer);
+  canvasCtx.fillStyle = '#110d0b';
+  canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (!analyser) {
+    canvasCtx.strokeStyle = '#d4a34a';
+    canvasCtx.lineWidth = 2;
+    canvasCtx.beginPath();
+    canvasCtx.moveTo(0, canvas.height / 2);
+    canvasCtx.lineTo(canvas.width, canvas.height / 2);
+    canvasCtx.stroke();
+    return;
+  }
+
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteTimeDomainData(dataArray);
+
+  canvasCtx.lineWidth = 2;
+  canvasCtx.strokeStyle = '#d4a34a';
+  canvasCtx.beginPath();
+
+  const sliceWidth = canvas.width / bufferLength;
+  let x = 0;
+
+  for (let i = 0; i < bufferLength; i++) {
+    const v = dataArray[i] / 128.0;
+    const y = v * (canvas.height / 2);
+
+    if (i === 0) {
+      canvasCtx.moveTo(x, y);
+    } else {
+      canvasCtx.lineTo(x, y);
+    }
+
+    x += sliceWidth;
+  }
+
+  canvasCtx.lineTo(canvas.width, canvas.height / 2);
+  canvasCtx.stroke();
+}
+
+drawVisualizer();
+</script>
+</body>
+</html>
