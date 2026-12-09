@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang=""en"">
+<head>
+<meta charset=""UTF-8"">
+<title>Deluxe Turntable Scrabble Audit</title>
+<style>
+  body { background: #07130c; color: #e2e8f0; font-family: monospace; margin: 0; padding: 20px; }
+  header { border-bottom: 2px solid #991b1b; padding-bottom: 10px; margin-bottom: 20px; }
+  h1 { color: #f87171; margin: 0; }
+  .container { display: flex; gap: 20px; flex-wrap: wrap; }
+  .panel { background: #0f2318; border: 1px solid #1e3a2f; padding: 20px; border-radius: 8px; flex: 1; min-width: 300px; }
+  button { background: #991b1b; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 4px; font-weight: bold; }
+  button:hover { background: #b91c1c; }
+  input { background: #051009; border: 1px solid #334155; color: white; padding: 8px; width: 200px; }
+  #board { width: 250px; height: 250px; background: #0d2818; border: 4px solid #991b1b; border-radius: 50%; margin: 20px auto; display: flex; align-items: center; justify-content: center; transition: transform 0.5s ease; position: relative; }
+  .tile { background: #fef08a; color: #1e293b; padding: 6px 10px; font-weight: bold; border-radius: 4px; display: inline-block; margin: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vintage Scrabble Deluxe Edition (1983)</h1>
+  <p>J.W. Spear & Sons Turntable Workbench & Score Audit</p>
+</header>
+<div class=""container"">
+  <div class=""panel">
+    <h2>Rotational Turntable UX</h2>
+    <p>Click to rotate the board simulating the 1983 Deluxe rotating mechanism.</p>
+    <div id=""board""><span>SPEAR & SONS</span></div>
+    <div style=""text-align: center;"">
+      <button onclick=""rotateBoard()"">Rotate 90deg</button>
+    </div>
+  </div>
+  <div class=""panel">
+    <h2>Word Score Calculator</h2>
+    <p>Test vintage point distribution:</p>
+    <input type=""text"" id=""wordInput"" value=""SPEAR"">
+    <button onclick=""calcWord()"">Calculate</button>
+    <p id=""resultOutput"" style=""font-size: 1.2em; color: #38bdf8;"">Score: 7</p>
+    <h3>Vintage Tile Inventory (100 total)</h3>
+    <div id=""inventory"" style=""max-height: 150px; overflow-y: auto;""></div>
+  </div>
+</div>
+<script type=""module">
+  import { VINTAGE_TILES, calculateWordScore } from './game.mjs';
+  let currentDeg = 0;
+  window.rotateBoard = function() {
+    currentDeg += 90;
+    document.getElementById('board').style.transform = `rotate(${currentDeg}deg)`;
+  };
+  window.calcWord = function() {
+    const val = document.getElementById('wordInput').value;
+    const score = calculateWordScore(val);
+    document.getElementById('resultOutput').innerText = `Score: ${score}`;
+  };
+  const inv = document.getElementById('inventory');
+  VINTAGE_TILES.forEach(t => {
+    const span = document.createElement('span');
+    span.className = 'tile';
+    span.innerText = `${t.letter}:${t.points} (${t.count})`;
+    inv.appendChild(span);
+  });
+</script>
+</body>
+</html>
