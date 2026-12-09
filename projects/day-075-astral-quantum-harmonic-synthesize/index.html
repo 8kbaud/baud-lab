@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Astral Quantum Harmonic Synthesizer</title>
+<style>
+body {
+  background-color: #0b0f19;
+  color: #00ffcc;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  font-size: 1.8rem;
+  margin-bottom: 5px;
+  color: #00ffcc;
+  text-align: center;
+  text-shadow: 0 0 10px rgba(0,255,204,0.5);
+}
+.subtitle {
+  font-size: 0.8rem;
+  color: #ff007f;
+  margin-bottom: 20px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  text-align: center;
+}
+.container {
+  max-width: 700px;
+  width: 100%;
+  background: #111827;
+  border: 2px solid #00ffcc;
+  padding: 20px;
+  box-shadow: 0 0 20px rgba(0,255,204,0.2);
+}
+.controls {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+button {
+  background: #ff007f;
+  color: #ffffff;
+  border: 2px solid #00ffcc;
+  padding: 10px 16px;
+  font-family: monospace;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 0 8px rgba(255,0,127,0.4);
+}
+button:active {
+  transform: scale(0.98);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.pad {
+  aspect-ratio: 1;
+  background: #1f293d;
+  border: 2px solid #00ffcc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  color: #9ca3af;
+}
+.pad.active {
+  background: #00ffcc;
+  color: #0b0f19;
+  font-weight: bold;
+}
+.pad.playing {
+  border-color: #ff007f;
+  box-shadow: 0 0 10px #ff007f;
+}
+canvas {
+  width: 100%;
+  height: 160px;
+  background: #0b0f19;
+  border: 2px solid #00ffcc;
+  margin-top: 10px;
+}
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  color: #00ffcc;
+}
+</style>
+</head>
+<body>
+<div class='container'>
+  <h1>Astral Quantum Harmonic Synthesizer</h1>
+  <div class='subtitle'>Probability Gate Step-Sequencer</div>
+  
+  <div class='controls'>
+    <button id='startBtn'>Initialize Audio</button>
+    <button id='playBtn'>Play / Pause</button>
+    <div class='slider-group'>
+      <label for='tempoRange'>Tempo: <span id='tempoVal'>120</span> BPM</label>
+      <input type='range' id='tempoRange' min='60' max='200' value='120'>
+    </div>
+  </div>
+
+  <div class='grid' id='stepGrid'></div>
+
+  <div style='font-weight:bold; margin-bottom:5px; color:#ff007f; font-size:0.8rem;'>QUANTUM WAVEFORM MONITOR</div>
+  <canvas id='scopeCanvas'></canvas>
+</div>
+
+<script>
+let audioCtx = null;
+let analyser = null;
+let isPlaying = false;
+let currentStep = 0;
+let tempo = 120;
+let timerId = null;
+
+const steps = 8;
+const probabilities = [0.9, 0.3, 0.8, 0.4, 1.0, 0.2, 0.7, 0.5];
+const harmonics = [1, 2, 3, 4, 5, 6, 7, 8];
+
+const gridEl = document.getElementById('stepGrid');
+const padElements = [];
+
+for (let i = 0; i < steps; i++) {
+  const pad = document.createElement('div');
+  pad.className = 'pad' + (probabilities[i] > 0.5 ? ' active' : '');
+  pad.innerHTML = '<div>S' + (i + 1) + '</div><div style="font-size:0.6rem;">' + Math.round(probabilities[i] * 100) + '%</div>';
+  pad.addEventListener('click', function() {
+    probabilities[i] = probabilities[i] === 0 ? 1.0 : (probabilities[i] === 1.0 ? 0.5 : (probabilities[i] === 0.5 ? 0.2 : 0));
+    pad.className = 'pad' + (probabilities[i] > 0 ? ' active' : '');
+    pad.innerHTML = '<div>S' + (i + 1) + '</div><div style="font-size:0.6rem;">' + Math.round(probabilities[i] * 100) + '%</div>';
+  });
+  gridEl.appendChild(pad);
+  padElements.push(pad);
+}
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.connect(audioCtx.destination);
+}
+
+document.getElementById('startBtn').addEventListener('click', function() {
+  initAudio();
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  this.innerText = 'Audio Active';
+});
+
+const playBtn = document.getElementById('playBtn');
+playBtn.addEventListener('click', function() {
+  initAudio();
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  isPlaying = !isPlaying;
+  playBtn.innerText = isPlaying ? 'Pause' : 'Play / Pause';
+  if (isPlaying) {
+    startSequencer();
+  } else {
+    stopSequencer();
+  }
+});
+
+const tempoRange = document.getElementById('tempoRange');
+const tempoVal = document.getElementById('tempoVal');
+tempoRange.addEventListener('input', function() {
+  tempo = parseInt(this.value, 10);
+  tempoVal.innerText = tempo;
+  if (isPlaying) {
+    stopSequencer();
+    startSequencer();
+  }
+});
+
+function playStep() {
+  if (!audioCtx) return;
+  
+  padElements.forEach((p, idx) => {
+    if (idx === currentStep) {
+      p.classList.add('playing');
+    } else {
+      p.classList.remove('playing');
+    }
+  });
+
+  const prob = probabilities[currentStep];
+  if (Math.random() <= prob) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    
+    const baseFreq = 110;
+    const freq = baseFreq * harmonics[currentStep];
+    
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+    
+    osc.connect(gain);
+    gain.connect(analyser);
+    
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.35);
+  }
+
+  currentStep = (currentStep + 1) % steps;
+}
+
+function startSequencer() {
+  const intervalMs = (60 / tempo / 2) * 1000;
+  timerId = setInterval(playStep, intervalMs);
+}
+
+function stopSequencer() {
+  if (timerId) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+const canvas = document.getElementById('scopeCanvas');
+const canvasCtx = canvas.getContext('2d');
+
+function drawScope() {
+  requestAnimationFrame(drawScope);
+  
+  canvas.width = canvas.parentElement.clientWidth - 40;
+  canvas.height = 160;
+  
+  canvasCtx.fillStyle = '#0b0f19';
+  canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  if (!analyser) {
+    canvasCtx.strokeStyle = '#00ffcc';
+    canvasCtx.lineWidth = 2;
+    canvasCtx.beginPath();
+    canvasCtx.moveTo(0, canvas.height / 2);
+    canvasCtx.lineTo(canvas.width, canvas.height / 2);
+    canvasCtx.stroke();
+    return;
+  }
+
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteTimeDomainData(dataArray);
+
+  canvasCtx.lineWidth = 2;
+  canvasCtx.strokeStyle = '#00ffcc';
+  canvasCtx.beginPath();
+
+  const sliceWidth = canvas.width / bufferLength;
+  let x = 0;
+
+  for (let i = 0; i < bufferLength; i++) {
+    const v = dataArray[i] / 128.0;
+    const y = (v * canvas.height) / 2;
+
+    if (i === 0) {
+      canvasCtx.moveTo(x, y);
+    } else {
+      canvasCtx.lineTo(x, y);
+    }
+
+    x += sliceWidth;
+  }
+
+  canvasCtx.lineTo(canvas.width, canvas.height / 2);
+  canvasCtx.stroke();
+}
+
+drawScope();
+</script>
+</body>
+</html>
