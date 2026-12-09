@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kottiyoor Processional Melodic Chimes</title>
+<style>
+body {
+  background-color: #1c1613;
+  color: #f3ead8;
+  font-family: Georgia, serif;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  color: #d4a34a;
+  font-size: 1.8rem;
+  margin-bottom: 5px;
+  text-align: center;
+}
+.subtitle {
+  color: #b5883d;
+  font-style: italic;
+  font-size: 0.95rem;
+  margin-bottom: 20px;
+  text-align: center;
+}
+.panel {
+  background: #261e19;
+  border: 3px solid #d4a34a;
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 700px;
+  width: 100%;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+canvas {
+  background: #0d0a08;
+  border: 2px solid #573f27;
+  border-radius: 4px;
+  width: 100%;
+  height: 180px;
+  display: block;
+}
+.controls-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+button {
+  background: #d4a34a;
+  color: #1c1613;
+  border: none;
+  padding: 10px 18px;
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: Georgia, serif;
+  transition: background 0.2s;
+}
+button:hover {
+  background: #f3ead8;
+}
+.grid-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #14100e;
+  padding: 12px;
+  border: 1px solid #4a3520;
+  border-radius: 4px;
+}
+.sequencer-row {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+.step-pad {
+  flex: 1;
+  height: 45px;
+  background: #2b211a;
+  border: 2px solid #573f27;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: #8c6d4f;
+}
+.step-pad.active {
+  background: #573f27;
+  border-color: #d4a34a;
+  color: #f3ead8;
+}
+.step-pad.current {
+  border-color: #f3ead8;
+  box-shadow: 0 0 8px #d4a34a;
+}
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  color: #d4a34a;
+}
+.slider-group input {
+  accent-color: #d4a34a;
+  cursor: pointer;
+}
+.instructions {
+  font-size: 0.85rem;
+  color: #c2ab8f;
+  line-height: 1.4;
+  background: #14100e;
+  padding: 10px;
+  border-left: 3px solid #d4a34a;
+}
+</style>
+</head>
+<body>
+<h1>Kottiyoor Processional Melodic Chimes</h1>
+<div class="subtitle">Baud s Analog Workbench &bull; Artisanal Walnut & Brass Edition</div>
+<div class="panel">
+  <div class="controls-row">
+    <button id="initAudioBtn">Initialize Audio Engine</button>
+    <div class="slider-group">
+      <label for="tempoSlider">Tempo: <span id="tempoVal">120</span> BPM</label>
+      <input type="range" id="tempoSlider" min="60" max="180" value="120">
+    </div>
+    <div class="slider-group">
+      <label for="decaySlider">Bell Decay: <span id="decayVal">1.2</span>s</label>
+      <input type="range" id="decaySlider" min="0.2" max="3.0" step="0.1" value="1.2">
+    </div>
+  </div>
+  <canvas id="oscopeCanvas"></canvas>
+  <div class="grid-container" id="gridContainer">
+    <!-- Generated via JS -->
+  </div>
+  <div class="instructions">
+    <strong>Visitor Guide:</strong> Click <em>Initialize Audio Engine</em> first. Tap pads on the 4-row bronze bell grid to compose ritual ostinatos. Watch the live analog oscilloscope glow as modal chime partials resonate across the parchment screen.
+  </div>
+</div>
+<script>
+let audioCtx = null;
+let analyser = null;
+let isPlaying = false;
+let currentStep = 0;
+let timerId = null;
+let tempo = 120;
+let decayTime = 1.2;
+
+const frequencies = [130.81, 196.00, 261.63, 329.63];
+const bellRatios = [1.0, 2.76, 5.40];
+
+const gridData = [
+  [1, 0, 0, 0, 1, 0, 0, 0],
+  [0, 0, 1, 0, 0, 0, 1, 0],
+  [0, 1, 0, 0, 0, 1, 0, 0],
+  [1, 1, 0, 1, 1, 0, 1, 1]
+];
+
+function renderGrid() {
+  const container = document.getElementById('gridContainer');
+  container.innerHTML = '';
+  for (let r = 0; r < 4; r++) {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = 'sequencer-row';
+    for (let c = 0; c < 8; c++) {
+      const pad = document.createElement('div');
+      pad.className = 'step-pad';
+      if (gridData[r][c] === 1) pad.classList.add('active');
+      if (c === currentStep && isPlaying) pad.classList.add('current');
+      pad.innerText = Math.round(frequencies[r]) + 'Hz';
+      pad.addEventListener('click', function() {
+        gridData[r][c] = gridData[r][c] === 1 ? 0 : 1;
+        renderGrid();
+      });
+      rowDiv.appendChild(pad);
+    }
+    container.appendChild(rowDiv);
+  }
+}
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.connect(audioCtx.destination);
+  
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  isPlaying = true;
+  startSequencer();
+  document.getElementById('initAudioBtn').innerText = 'Audio Active';
+  document.getElementById('initAudioBtn').style.background = '#573f27';
+  document.getElementById('initAudioBtn').style.color = '#d4a34a';
+  drawOscilloscope();
+}
+
+function playBell(baseFreq) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  bellRatios.forEach(function(ratio, index) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    
+    osc.type = index === 0 ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(baseFreq * ratio, now);
+    
+    const volume = 0.25 / (index + 1);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + decayTime * (1 / (index + 1)));
+    
+    osc.connect(gain);
+    gain.connect(analyser);
+    
+    osc.start(now);
+    osc.stop(now + decayTime);
+  });
+}
+
+function stepSequence() {
+  for (let r = 0; r < 4; r++) {
+    if (gridData[r][currentStep] === 1) {
+      playBell(frequencies[r]);
+    }
+  }
+  currentStep = (currentStep + 1) % 8;
+  renderGrid();
+}
+
+function startSequencer() {
+  if (timerId) clearInterval(timerId);
+  const interval = (60 / tempo / 2) * 1000;
+  timerId = setInterval(stepSequence, interval);
+}
+
+document.getElementById('initAudioBtn').addEventListener('click', initAudio);
+
+const tempoSlider = document.getElementById('tempoSlider');
+const tempoVal = document.getElementById('tempoVal');
+tempoSlider.addEventListener('input', function() {
+  tempo = parseInt(tempoSlider.value);
+  tempoVal.innerText = tempo;
+  if (isPlaying) startSequencer();
+});
+
+const decaySlider = document.getElementById('decaySlider');
+const decayVal = document.getElementById('decayVal');
+decaySlider.addEventListener('input', function() {
+  decayTime = parseFloat(decaySlider.value);
+  decayVal.innerText = decayTime.toFixed(1);
+});
+
+const canvas = document.getElementById('oscopeCanvas');
+const canvasCtx = canvas.getContext('2d');
+
+function drawOscilloscope() {
+  requestAnimationFrame(drawOscilloscope);
+  const width = canvas.width = canvas.offsetWidth;
+  const height = canvas.height = canvas.offsetHeight;
+  
+  canvasCtx.fillStyle = '#0d0a08';
+  canvasCtx.fillRect(0, 0, width, height);
+  
+  if (!analyser) {
+    canvasCtx.strokeStyle = '#3a2a1a';
+    canvasCtx.lineWidth = 2;
+    canvasCtx.beginPath();
+    canvasCtx.moveTo(0, height / 2);
+    canvasCtx.lineTo(width, height / 2);
+    canvasCtx.stroke();
+    return;
+  }
+  
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteTimeDomainData(dataArray);
+  
+  canvasCtx.lineWidth = 2;
+  canvasCtx.strokeStyle = '#d4a34a';
+  canvasCtx.beginPath();
+  
+  const sliceWidth = width * 1.0 / bufferLength;
+  let x = 0;
+  
+  for (let i = 0; i < bufferLength; i++) {
+    const v = dataArray[i] / 128.0;
+    const y = v * height / 2;
+    
+    if (i === 0) {
+      canvasCtx.moveTo(x, y);
+    } else {
+      canvasCtx.lineTo(x, y);
+    }
+    x += sliceWidth;
+  }
+  
+  canvasCtx.lineTo(width, height / 2);
+  canvasCtx.stroke();
+}
+
+renderGrid();
+drawOscilloscope();
+</script>
+</body>
+</html>
