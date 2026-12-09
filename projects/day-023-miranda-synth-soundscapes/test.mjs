@@ -1,0 +1,1 @@
+import assert from 'node:assert/strict';import { createSynthState, calculateStepFrequency } from './app.mjs';const state = createSynthState();assert.equal(state.waveType, 'sawtooth');assert.equal(state.baseFreq, 220);const f0 = calculateStepFrequency(220, 0);assert.equal(f0, 220);const f1 = calculateStepFrequency(220, 1);assert.ok(f1 > 220);console.log('ALL SYNTH TESTS PASSED');
