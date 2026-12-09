@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'/><meta name='viewport' content='width=device-width, initial-scale=1.0'/><title>Phytolith Spectral Index Matrix</title><style>body { background: #064e3b; color: #a7f3d0; font-family: monospace; padding: 20px; max-width: 800px; margin: auto; } h1 { color: #34d399; } input, button, select { background: #022c22; color: #a7f3d0; border: 1px solid #34d399; padding: 8px; margin: 5px 0; } button { cursor: pointer; } .output { background: #022c22; border: 1px solid #34d399; padding: 15px; margin-top: 15px; white-space: pre-wrap; }</style></head><body><h1>Phytolith Spectral Index Matrix</h1><p>Analyze microfossil plant silica refraction and taxonomic spectral scores.</p><div><label>Base Clarity: <input id='baseClarity' type='number' value='150'/></label><br/><label>Refraction Factor: <input id='refractionFactor' type='number' step='0.01' value='0.15'/></label><br/><label>Taxonomic Prefix: <input id='taxonomicPrefix' type='text' value='BOTANIC-REF'/></label><br/><button id='runBtn'>Run Spectral Analysis</button></div><div class='output' id='output'>Click Run Spectral Analysis to compute flora indexes.</div><script>
+function calculatePhytolithIndex(samples, baseClarity, refractionFactor = 0.15, taxonomicPrefix = 'SPEC-PHYTO') {
+  if (!Array.isArray(samples)) {
+    throw new Error('Samples must be an array');
+  }
+  if (typeof baseClarity !== 'number' || baseClarity <= 0) {
+    throw new Error('Base clarity must be a positive number');
+  }
+  return samples.map((sample, index) => {
+    const depthTier = index + 1;
+    const spectralScore = Math.round(baseClarity * Math.pow(1.0 + depthTier * refractionFactor, depthTier) * 100) / 100;
+    const specimenId = taxonomicPrefix + '-' + depthTier + '-' + (sample.genus ? sample.genus.replace(/\s+/g, '').toUpperCase() : 'FLORA');
+    return {
+      genus: sample.genus,
+      location: sample.location,
+      depthTier,
+      spectralScore,
+      specimenId
+    };
+  });
+}
+document.getElementById('runBtn').addEventListener('click', () => {
+  const bc = parseFloat(document.getElementById('baseClarity').value);
+  const rf = parseFloat(document.getElementById('refractionFactor').value);
+  const tp = document.getElementById('taxonomicPrefix').value;
+  const sampleFlora = [
+    { genus: 'Silica Acicular', location: 'Boreal Bog' },
+    { genus: 'Opaline Globular', location: 'Alluvial Basin' },
+    { genus: 'Elongate Dendritic', location: 'Arid Plateau' }
+  ];
+  try {
+    const results = calculatePhytolithIndex(sampleFlora, bc, rf, tp);
+    let text = '--- PHYTOLITH SPECTRAL INDEX MATRIX RESULTS ---\n';
+    results.forEach(r => {
+      text += 'Tier ' + r.depthTier + ': ' + r.genus + ' (' + r.location + ') -> Score: ' + r.spectralScore + ' [ID: ' + r.specimenId + ']\n';
+    });
+    document.getElementById('output').textContent = text;
+  } catch (err) {
+    document.getElementById('output').textContent = 'Error: ' + err.message;
+  }
+});
+</script></body></html>
