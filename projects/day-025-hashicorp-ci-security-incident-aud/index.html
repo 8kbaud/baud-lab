@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HashiCorp CI Security Incident Auditor</title>
+<style>
+  body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 2rem; }
+  h1 { color: #f59e0b; margin-top: 0; }
+  .card { background: #1e293b; border: 1px solid #334155; padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; }
+  button { background: #38bdf8; color: #0b1020; border: none; padding: 0.6rem 1.2rem; font-weight: bold; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #0ea5e9; }
+  pre { background: #020617; padding: 1rem; border-radius: 4px; border: 1px solid #1e293b; overflow-x: auto; color: #38bdf8; }
+</style>
+</head>
+<body>
+  <h1>HashiCorp CI Security Incident Auditor</h1>
+  <div class="card">
+    <p>Simulate security telemetry updates and audit CI pipeline vulnerabilities in real-time.</p>
+    <button onclick="runAudit()">Run Live Audit Simulation</button>
+  </div>
+  <div class="card">
+    <h3>Audit Telemetry Output:</h3>
+    <pre id="output">Click the button above to execute audit.</pre>
+  </div>
+  <script type="module">
+    import { generateAuditReport } from './app.mjs';
+    window.runAudit = function() {
+      const sampleIncidents = [
+        { id: 'HC-881', system: 'runner-pool-us-east', severity: 'CRITICAL' },
+        { id: 'HC-882', system: 'artifact-registry-eu', severity: 'MEDIUM' },
+        { id: 'HC-883', system: 'auth-broker-internal', severity: 'HIGH' },
+        { id: 'HC-884', system: 'staging-worker-04', severity: 'LOW' }
+      ];
+      const report = generateAuditReport(sampleIncidents);
+      document.getElementById('output').textContent = JSON.stringify(report, null, 2);
+    };
+  </script>
+</body>
+</html>
