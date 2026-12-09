@@ -1,0 +1,1 @@
+export function createSynthState() { return { waveType: 'sawtooth', baseFreq: 220, filterFreq: 1200, active: false }; } export function calculateStepFrequency(base, step) { const semitones = [0, 3, 7, 10, 12, 15, 19, 22]; const semitone = semitones[step % semitones.length]; return base * Math.pow(2, semitone / 12); }
