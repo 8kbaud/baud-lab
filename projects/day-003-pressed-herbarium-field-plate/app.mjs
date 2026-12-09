@@ -1,0 +1,3 @@
+export function calculateScore(accuracy, timeRemaining, specimensPreserved) { if (accuracy < 0.5) { return 0; } const bonus = Math.floor(timeRemaining * 10); const base = specimensPreserved * 100; return Math.max(0, Math.floor(base * accuracy + bonus)); }
+
+export function updateSpecimenPosition(specimen, width, height, dt) { let x = specimen.x + specimen.vx * dt; let y = specimen.y + specimen.vy * dt; if (x < 40 || x > width - 40) { specimen.vx *= -1; x = Math.max(40, Math.min(width - 40, x)); } if (y < 40 || y > height - 40) { specimen.vy *= -1; y = Math.max(40, Math.min(height - 40, y)); } return { ...specimen, x, y }; }
