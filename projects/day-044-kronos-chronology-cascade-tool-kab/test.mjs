@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { calculateChronologyCascade } from './app.mjs';
+const eras = [{ epoch: 'Epoch A', agent: 'Entity1' }, { epoch: 'Epoch B', agent: 'Entity2' }];
+const result = calculateChronologyCascade(eras, 80, 0.1);
+assert.strictEqual(result.length, 2);
+assert.strictEqual(result[0].tier, 1);
+assert.strictEqual(result[0].agent, 'Entity1');
+assert.strictEqual(typeof result[0].rippleValue, 'number');
+assert.strictEqual(result[1].tier, 2);
+assert.strictEqual(result[1].rippleValue > result[0].rippleValue, true);
+console.log('PASS: All chronology cascade tests passed successfully!');
