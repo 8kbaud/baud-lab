@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Moctezumite Oscilloscope Trace</title>
+<style>
+body, html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #05110a;
+  color: #4ade80;
+  font-family: monospace;
+  overflow: hidden;
+}
+#container {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+}
+header {
+  padding: 10px 20px;
+  background: #081c10;
+  border-bottom: 2px solid #14532d;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 2px;
+  color: #4ade80;
+  text-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
+}
+#controls {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+label {
+  color: #fbbf24;
+}
+input[type='range'] {
+  accent-color: #4ade80;
+  background: #022c14;
+}
+canvas {
+  flex-grow: 1;
+  background: radial-gradient(circle at center, #092614 0%, #05110a 75%);
+  cursor: crosshair;
+  display: block;
+}
+footer {
+  padding: 6px 20px;
+  background: #040e08;
+  border-top: 1px solid #0f381c;
+  font-size: 0.75rem;
+  color: #86efac;
+  display: flex;
+  justify-content: space-between;
+}
+</style>
+</head>
+<body>
+<div id='container'>
+  <header>
+    <h1>MOCTEZUMITE OSCILLOSCOPE LOG #1965</h1>
+    <div id='controls'>
+      <div class='control-group'>
+        <label for='freqX'>FREQ X: <span id='valX'>3.00</span></label>
+        <input type='range' id='freqX' min='1' max='9' step='0.1' value='3'>
+      </div>
+      <div class='control-group'>
+        <label for='freqY'>FREQ Y: <span id='valY'>2.00</span></label>
+        <input type='range' id='freqY' min='1' max='9' step='0.1' value='2'>
+      </div>
+      <div class='control-group'>
+        <label for='decay'>PHOSPHOR DECAY: <span id='valDecay'>0.20</span></label>
+        <input type='range' id='decay' min='0.05' max='0.5' step='0.01' value='0.2'>
+      </div>
+    </div>
+  </header>
+  <canvas id='crtCanvas'></canvas>
+  <footer>
+    <span>STATUS: CRT ACTIVE / PHASE LOCKED</span>
+    <span>DRAG MOUSE ON SCREEN TO PERTURB MINERAL HARMONICS</span>
+  </footer>
+</div>
+<script>
+const canvas = document.getElementById('crtCanvas');
+const ctx = canvas.getContext('2d');
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight - 80;
+
+window.addEventListener('resize', () => {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight - 80;
+});
+
+let freqX = 3.0;
+let freqY = 2.0;
+let phaseDecay = 0.2;
+let phaseDeltaX = 0;
+let phaseDeltaY = 0;
+let time = 0;
+
+let isDragging = false;
+let mouseX = width / 2;
+let mouseY = height / 2;
+
+canvas.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  updateMouse(e);
+});
+canvas.addEventListener('mousemove', (e) => {
+  if (isDragging) updateMouse(e);
+});
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+});
+
+canvas.addEventListener('touchstart', (e) => {
+  isDragging = true;
+  if (e.touches.length > 0) updateMouse(e.touches[0]);
+});
+canvas.addEventListener('touchmove', (e) => {
+  if (isDragging && e.touches.length > 0) updateMouse(e.touches[0]);
+});
+window.addEventListener('touchend', () => {
+  isDragging = false;
+});
+
+function updateMouse(e) {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+  phaseDeltaX = (mouseX / width) * Math.PI * 4;
+  phaseDeltaY = (mouseY / height) * Math.PI * 4;
+}
+
+document.getElementById('freqX').addEventListener('input', (e) => {
+  freqX = parseFloat(e.target.value);
+  document.getElementById('valX').textContent = freqX.toFixed(2);
+});
+document.getElementById('freqY').addEventListener('input', (e) => {
+  freqY = parseFloat(e.target.value);
+  document.getElementById('valY').textContent = freqY.toFixed(2);
+});
+document.getElementById('decay').addEventListener('input', (e) => {
+  phaseDecay = parseFloat(e.target.value);
+  document.getElementById('valDecay').textContent = phaseDecay.toFixed(2);
+});
+
+function drawReticle() {
+  ctx.strokeStyle = 'rgba(74, 222, 128, 0.15)';
+  ctx.lineWidth = 1;
+  const cx = width / 2;
+  const cy = height / 2;
+  
+  ctx.beginPath();
+  ctx.moveTo(0, cy);
+  ctx.lineTo(width, cy);
+  ctx.moveTo(cx, 0);
+  ctx.lineTo(cx, height);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 150, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 300, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function animate() {
+  ctx.fillStyle = 'rgba(5, 17, 10, ' + phaseDecay + ')';
+  ctx.fillRect(0, 0, width, height);
+
+  drawReticle();
+
+  time += 0.02;
+
+  const cx = width / 2;
+  const cy = height / 2;
+  const scale = Math.min(width, height) * 0.38;
+
+  ctx.beginPath();
+  ctx.strokeStyle = '#4ade80';
+  ctx.shadowColor = '#4ade80';
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 2;
+
+  const steps = 1200;
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const x = cx + Math.sin(t * freqX + phaseDeltaX) * scale;
+    const y = cy + Math.cos(t * freqY + phaseDeltaY) * scale;
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Amber secondary trace
+  ctx.beginPath();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2 + 0.05;
+    const x = cx + Math.sin(t * freqX + phaseDeltaX + 0.1) * scale;
+    const y = cy + Math.cos(t * freqY + phaseDeltaY + 0.1) * scale;
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.stroke();
+
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
