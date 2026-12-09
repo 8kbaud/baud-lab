@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Copilot Fusion Sandbox</title>
+  <style>
+    body { background: #0b1020; color: #f1f5f9; font-family: monospace; margin: 0; padding: 20px; }
+    header { border-bottom: 1px solid #1e293b; padding-bottom: 15px; margin-bottom: 20px; }
+    h1 { color: #38bdf8; margin: 0 0 5px 0; font-size: 1.5rem; }
+    p { color: #94a3b8; margin: 0; font-size: 0.9rem; }
+    .panel { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 20px; max-width: 600px; margin: 0 auto; }
+    .color-btn { width: 35px; height: 35px; border-radius: 50%; border: none; cursor: pointer; margin: 5px; }
+    .red { background: #ef4444; }
+    .blue { background: #3b82f6; }
+    .green { background: #22c55e; }
+    .yellow { background: #eab308; }
+    .purple { background: #a855f7; }
+    .cyan { background: #06b6d4; }
+    .board { margin: 15px 0; }
+    .row { display: flex; align-items: center; margin-bottom: 8px; }
+    .peg { width: 28px; height: 28px; border-radius: 50%; background: #1e293b; display: inline-block; margin-right: 8px; border: 1px solid #334155; }
+    button.action { background: #38bdf8; color: #0b1020; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+    button.action:hover { background: #0ea5e9; }
+    #status { margin-top: 15px; color: #f59e0b; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <header>
+      <h1>Copilot Fusion Sandbox</h1>
+      <p>Day 17 Workbench - Vintage 1978 Mastermind &times; AI Code Fusion</p>
+    </header>
+    <div>
+      <p>Select 4 fusion tokens to decode the target neural pattern:</p>
+      <div id="palette">
+        <button class="color-btn red" onclick="selectColor('red')"></button>
+        <button class="color-btn blue" onclick="selectColor('blue')"></button>
+        <button class="color-btn green" onclick="selectColor('green')"></button>
+        <button class="color-btn yellow" onclick="selectColor('yellow')"></button>
+        <button class="color-btn purple" onclick="selectColor('purple')"></button>
+        <button class="color-btn cyan" onclick="selectColor('cyan')"></button>
+      </div>
+    </div>
+    <div class="board" id="board">
+      <div class="row">
+        <div class="peg" id="slot-0"></div>
+        <div class="peg" id="slot-1"></div>
+        <div class="peg" id="slot-2"></div>
+        <div class="peg" id="slot-3"></div>
+        <button class="action" onclick="submitGuess()">Test Fusion</button>
+      </div>
+    </div>
+    <div id="history"></div>
+    <div id="status">Status: Ready for input sequence.</div>
+  </div>
+
+  <script type="module">
+    import { evaluateFusion, generateSecret } from './app.mjs';
+    let secret = generateSecret(4);
+    let currentGuess = [];
+
+    window.selectColor = function(color) {
+      if (currentGuess.length < 4) {
+        currentGuess.push(color);
+        updateSlots();
+      }
+    };
+
+    function updateSlots() {
+      for (let i = 0; i < 4; i++) {
+        const slot = document.getElementById(`slot-${i}`);
+        slot.className = 'peg';
+        if (currentGuess[i]) {
+          slot.classList.add(currentGuess[i]);
+        }
+      }
+    }
+
+    window.submitGuess = function() {
+      if (currentGuess.length !== 4) {
+        document.getElementById('status').innerText = 'Error: Select exactly 4 tokens.';
+        return;
+      }
+      const res = evaluateFusion(secret, currentGuess);
+      const history = document.getElementById('history');
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<span style="margin-right:10px;">Guess: ${currentGuess.join(', ')}</span>` +
+                      `<span style="color:#f59e0b;">Black: ${res.black}, White: ${res.white}</span>`;
+      history.appendChild(row);
+
+      if (res.won) {
+        document.getElementById('status').innerText = 'Success! Neural pattern successfully fused.';
+      } else {
+        document.getElementById('status').innerText = `Feedback -> Black: ${res.black}, White: ${res.white}`;
+        currentGuess = [];
+        updateSlots();
+      }
+    };
+  </script>
+</body>
+</html>
