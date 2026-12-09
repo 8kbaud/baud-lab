@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Düsseldorf II Mastermind</title>
+<style>
+  body { background: #0b1020; color: #f8fafc; font-family: monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+  h1 { color: #38bdf8; letter-spacing: 2px; margin-bottom: 5px; }
+  .subtitle { color: #f59e0b; font-size: 0.9rem; margin-bottom: 20px; }
+  .board { background: #1e293b; border: 2px solid #334155; padding: 20px; border-radius: 8px; width: 350px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px dashed #334155; padding-bottom: 8px; }
+  .pegs { display: flex; gap: 6px; }
+  .peg { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #64748b; cursor: pointer; display: inline-block; }
+  .feedback { display: grid; grid-template-columns: repeat(2, 10px); gap: 4px; background: #0f172a; padding: 6px; border-radius: 4px; }
+  .fpriv { width: 8px; height: 8px; border-radius: 50%; background: #334155; }
+  .fpriv.black { background: #f8fafc; }
+  .fpriv.white { background: #f59e0b; }
+  .palette { display: flex; gap: 10px; margin-top: 20px; }
+  .color-btn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+  .controls { margin-top: 20px; display: flex; gap: 10px; }
+  button.action { background: #38bdf8; color: #0b1020; border: none; padding: 8px 16px; font-weight: bold; border-radius: 4px; cursor: pointer; }
+  button.action:hover { background: #0ea5e9; }
+  .status-msg { margin-top: 15px; font-weight: bold; color: #f59e0b; height: 20px; }
+  .red { background: #ef4444; }
+  .blue { background: #3b82f6; }
+  .green { background: #10b981; }
+  .yellow { background: #f59e0b; }
+  .purple { background: #8b5cf6; }
+  .cyan { background: #06b6d4; }
+  .empty { background: #1e293b; }
+</style>
+</head>
+<body>
+  <h1>DÜSSELDORF II</h1>
+  <div class="subtitle">MASTERMIND CODEBREAKER ENGINE</div>
+
+  <div class="board" id="board">
+    <!-- Dynamic rows inserted here -->
+  </div>
+
+  <div class="palette" id="palette">
+    <div class="color-btn red" onclick="selectColor('red')"></div>
+    <div class="color-btn blue" onclick="selectColor('blue')"></div>
+    <div class="color-btn green" onclick="selectColor('green')"></div>
+    <div class="color-btn yellow" onclick="selectColor('yellow')"></div>
+    <div class="color-btn purple" onclick="selectColor('purple')"></div>
+    <div class="color-btn cyan" onclick="selectColor('cyan')"></div>
+  </div>
+
+  <div class="controls">
+    <button class="action" onclick="submitCurrentGuess()">Submit Guess</button>
+    <button class="action" onclick="initGame()">Reset Game</button>
+  </div>
+
+  <div class="status-msg" id="statusMsg">Select colors and submit your guess.</div>
+
+  <script type="module">
+    import { MastermindGame, COLORS } from './app.mjs';
+
+    let game = new MastermindGame(8);
+    let selectedColor = COLORS[0];
+    let currentGuess = ['empty', 'empty', 'empty', 'empty'];
+    let activeSlot = 0;
+
+    window.selectColor = function(color) {
+      selectedColor = color;
+    };
+
+    window.setPeg = function(index) {
+      if (game.status !== 'playing') return;
+      currentGuess[index] = selectedColor;
+      render();
+    };
+
+    window.submitCurrentGuess = function() {
+      if (currentGuess.includes('empty')) {
+        document.getElementById('statusMsg').innerText = 'Complete all 4 pegs first!';
+        return;
+      }
+
+      try {
+        const evalResult = game.submitGuess([...currentGuess]);
+        currentGuess = ['empty', 'empty', 'empty', 'empty'];
+        render();
+
+        if (game.status === 'won') {
+          document.getElementById('statusMsg').innerText = 'ACCESS GRANTED: CODE CRACKED!';
+        } else if (game.status === 'lost') {
+          document.getElementById('statusMsg').innerText = 'ACCESS DENIED: SYSTEM LOCKED.';
+        } else {
+          document.getElementById('statusMsg').innerText = `Feedback: ${evalResult.black} exact, ${evalResult.white} color.`;
+        }
+      } catch (e) {
+        document.getElementById('statusMsg').innerText = e.message;
+      }
+    };
+
+    window.initGame = function() {
+      game.reset();
+      currentGuess = ['empty', 'empty', 'empty', 'empty'];
+      document.getElementById('statusMsg').innerText = 'New session initialized.';
+      render();
+    };
+
+    function render() {
+      const boardEl = document.getElementById('board');
+      let html = '';
+
+      // Render past guesses
+      for (let i = 0; i < game.maxAttempts; i++) {
+        const guessData = game.guesses[i];
+        html += `<div class="row"><div class="pegs">`;
+        
+        if (guessData) {
+          for (let p of guessData.guess) {
+            html += `<div class="peg ${p}"></div>`;
+          }
+          html += `</div><div class="feedback">`;
+          const b = guessData.evaluation.black;
+          const w = guessData.evaluation.white;
+          for (let f = 0; f < 4; f++) {
+            let fClass = 'fpriv';
+            if (f < b) fClass += ' black';
+            else if (f < b + w) fClass += ' white';
+            html += `<div class="${fClass}"></div>`;
+          }
+          html += `</div>`;
+        } else if (i === game.guesses.length && game.status === 'playing') {
+          // Active row
+          for (let p = 0; p < 4; p++) {
+            html += `<div class="peg ${currentGuess[p]}" onclick="setPeg(${p})"></div>`;
+          }
+          html += `</div><div class="feedback">`;
+          for (let f = 0; f < 4; f++) {
+            html += `<div class="fpriv"></div>`;
+          }
+          html += `</div>`;
+        } else {
+          // Inactive row
+          for (let p = 0; p < 4; p++) {
+            html += `<div class="peg empty"></div>`;
+          }
+          html += `</div><div class="feedback">`;
+          for (let f = 0; f < 4; f++) {
+            html += `<div class="fpriv"></div>`;
+          }
+          html += `</div>`;
+        }
+        html += `</div>`;
+      }
+
+      boardEl.innerHTML = html;
+    }
+
+    render();
+  </script>
+</body>
+</html>
