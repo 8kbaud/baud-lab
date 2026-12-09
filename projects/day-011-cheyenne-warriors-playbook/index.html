@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cheyenne Warriors Playbook</title>
+<style>
+  body { background: #0b1020; color: #f1f5f9; font-family: system-ui, sans-serif; margin: 0; padding: 20px; }
+  header { border-bottom: 2px solid #1e293b; padding-bottom: 15px; margin-bottom: 20px; }
+  h1 { color: #f59e0b; margin: 0 0 5px 0; }
+  p.subtitle { color: #38bdf8; margin: 0; }
+  .container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card { background: #111827; border: 1px solid #1f2937; border-radius: 8px; padding: 20px; }
+  button { background: #f59e0b; color: #0b1020; border: none; padding: 10px 16px; font-weight: bold; border-radius: 4px; cursor: pointer; margin-top: 10px; }
+  button:hover { background: #d97706; }
+  canvas { background: #064e3b; border: 2px solid #38bdf8; border-radius: 6px; display: block; margin-top: 15px; }
+  pre { background: #030712; padding: 10px; border-radius: 4px; overflow-x: auto; color: #38bdf8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cheyenne Warriors Playbook</h1>
+  <p class="subtitle">Day 11 Workbench • Indoor Football Tactical Engine</p>
+</header>
+<div class="container">
+  <div class="card">
+    <h2>Formation Builder</h2>
+    <label>Play Name:</label><br>
+    <input type="text" id="playName" value="Arena Strike" style="width: 100%; padding: 8px; margin: 5px 0 15px 0; background: #1f2937; border: 1px solid #374151; color: #fff; border-radius: 4px;"><br>
+    <label>Formation:</label><br>
+    <select id="formationSelect" style="width: 100%; padding: 8px; margin: 5px 0 15px 0; background: #1f2937; border: 1px solid #374151; color: #fff; border-radius: 4px;">
+      <option value="Arena-Spread">Arena-Spread</option>
+      <option value="Wyoming-Tight">Wyoming-Tight</option>
+      <option value="Blizzard-Isolation">Blizzard-Isolation</option>
+    </select><br>
+    <button id="runBtn">Simulate Drive</button>
+    <h3>Execution Log</h3>
+    <pre id="logOutput">Click simulate to execute tactical drive...</pre>
+  </div>
+  <div class="card">
+    <h2>Indoor Turf View</h2>
+    <canvas id="turfCanvas" width="400" height="300"></canvas>
+  </div>
+</div>
+<script type="module">
+  import { createPlay, simulateDrive } from './app.mjs';
+  const canvas = document.getElementById('turfCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function drawTurf(highlight) {
+    ctx.fillStyle = '#064e3b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+    
+    // Yard lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    for (let x = 80; x < canvas.width - 20; x += 60) {
+      ctx.beginPath();
+      ctx.moveTo(x, 20);
+      ctx.lineTo(x, canvas.height - 20);
+      ctx.stroke();
+    }
+
+    // Players
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(100, canvas.height / 2, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(200, canvas.height / 2 - 40, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(200, canvas.height / 2 + 40, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawTurf();
+
+  document.getElementById('runBtn').addEventListener('click', () => {
+    const name = document.getElementById('playName').value;
+    const formation = document.getElementById('formationSelect').value;
+    const p1 = createPlay(name, formation, 'Deep-Route');
+    const p2 = createPlay('Secondary Blitz', formation, 'Quick-Slant');
+    const drive = simulateDrive([p1, p2]);
+    document.getElementById('logOutput').textContent = 
+      `Play: ${p1.name} (${p1.formation})\n` +
+      `Yards Gained: ${drive.totalYards}\n` +
+      `Result: ${drive.summary}`;
+    
+    drawTurf(true);
+  });
+</script>
+</body>
+</html>
