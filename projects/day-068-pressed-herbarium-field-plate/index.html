@@ -1,0 +1,263 @@
+<<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Pressed Herbarium Field Plate</title>
+<style>
+  :root {
+    --linen: #eef2e6;
+    --linen-dark: #d8decd;
+    --sepia: #232b24;
+    --moss: #3f6212;
+    --rust: #c2410c;
+    --brass: #b45309;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--linen);
+    color: var(--sepia);
+    font-family: 'Courier New', Courier, monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 20px;
+  }
+  .plate-container {
+    width: 100%;
+    max-width: 800px;
+    border: 4px double var(--sepia);
+    padding: 24px;
+    background: var(--linen);
+    box-shadow: 0 10px 30px rgba(35, 43, 36, 0.15);
+    position: relative;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 2px solid var(--sepia);
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .meta-tag {
+    font-size: 0.85rem;
+    color: var(--moss);
+  }
+  canvas {
+    width: 100%;
+    height: 460px;
+    background: #e5eadc;
+    border: 1px solid var(--sepia);
+    cursor: crosshair;
+    display: block;
+  }
+  .toolbar {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .btn {
+    background: var(--sepia);
+    color: var(--linen);
+    border: none;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: background 0.2s;
+  }
+  .btn:hover { background: var(--moss); }
+  .stats {
+    font-size: 0.85rem;
+    color: var(--rust);
+  }
+  footer {
+    margin-top: 16px;
+    font-size: 0.75rem;
+    text-align: center;
+    color: var(--brass);
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+  <div class='plate-container'>
+    <header>
+      <h1>Pressed Herbarium Field Plate</h1>
+      <div class='meta-tag'>Sonora Log #1965-B</div>
+    </header>
+    <canvas id='fieldCanvas'></canvas>
+    <div class='toolbar'>
+      <div style='display: flex; gap: 8px;'>
+        <button class='btn' id='addFern'>Add Fern Frond</button>
+        <button class='btn' id='addLeaf'>Add Oak Leaf</button>
+        <button class='btn' id='applyPress'>Toggle Vise Press</button>
+      </div>
+      <div class='stats' id='statusText'>Vise: Released | Specimens: 0</div>
+    </div>
+    <footer>Baud Workbench &bull; Day 68 Herbarium Archives</footer>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('fieldCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusText = document.getElementById('statusText');
+
+    let specimens = [];
+    let isPressed = false;
+    let selectedSpecimen = null;
+    let isDragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    function resizeCanvas() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function addSpecimen(type) {
+      const x = canvas.width / 2 + (Math.random() * 100 - 50);
+      const y = canvas.height / 2 + (Math.random() * 100 - 50);
+      specimens.push({
+        id: Date.now() + Math.random(),
+        type: type,
+        x: x,
+        y: y,
+        moisture: 100,
+        flatten: 0,
+        rotation: Math.random() * Math.PI * 2
+      });
+      updateStatus();
+    }
+
+    document.getElementById('addFern').addEventListener('click', () => addSpecimen('fern'));
+    document.getElementById('addLeaf').addEventListener('click', () => addSpecimen('leaf'));
+    document.getElementById('applyPress').addEventListener('click', () => {
+      isPressed = !isPressed;
+      document.getElementById('applyPress').style.background = isPressed ? 'var(--rust)' : 'var(--sepia)';
+      updateStatus();
+    });
+
+    function updateStatus() {
+      const pressState = isPressed ? 'Engaged (Pressing)' : 'Released';
+      statusText.innerText = 'Vise: ' + pressState + ' | Specimens: ' + specimens.length;
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      for (let i = specimens.length - 1; i >= 0; i--) {
+        const s = specimens[i];
+        const dist = Math.hypot(s.x - mx, s.y - my);
+        if (dist < 40) {
+          selectedSpecimen = s;
+          isDragging = true;
+          dragOffsetX = s.x - mx;
+          dragOffsetY = s.y - my;
+          break;
+        }
+      }
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!isDragging || !selectedSpecimen) return;
+      const rect = canvas.getBoundingClientRect();
+      selectedSpecimen.x = (e.clientX - rect.left) + dragOffsetX;
+      selectedSpecimen.y = (e.clientY - rect.top) + dragOffsetY;
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+      selectedSpecimen = null;
+    });
+
+    function simulateStep() {
+      for (let s of specimens) {
+        if (isPressed) {
+          if (s.moisture > 5) s.moisture -= 0.8;
+          if (s.flatten < 1) s.flatten += 0.02;
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Draw fine grid / plate lines
+      ctx.strokeStyle = '#d5dbcb';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // Draw specimens
+      for (let s of specimens) {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.rotation);
+        
+        const greenVal = Math.floor(63 + (s.moisture * 0.5));
+        const rustVal = Math.floor(194 - (s.moisture * 0.8));
+        ctx.fillStyle = 'rgb(' + rustVal + ',' + greenVal + ', 18)';
+        ctx.strokeStyle = '#232b24';
+        ctx.lineWidth = 1.5;
+
+        if (s.type === 'fern') {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 50 * (1 - s.flatten * 0.2), 18 + (s.flatten * 12), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // draw ribs
+          ctx.strokeStyle = '#232b24';
+          ctx.beginPath();
+          ctx.moveTo(-45, 0); ctx.lineTo(45, 0);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 40 * (1 - s.flatten * 0.1), 25 + (s.flatten * 15), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        
+        ctx.restore();
+      }
+
+      // Draw press overlay border if engaged
+      if (isPressed) {
+        ctx.strokeStyle = 'rgba(194, 65, 12, 0.4)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+      }
+    }
+
+    function loop() {
+      simulateStep();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Add initial specimen
+    addSpecimen('fern');
+    loop();
+  </script>
+</body>
+</html>
