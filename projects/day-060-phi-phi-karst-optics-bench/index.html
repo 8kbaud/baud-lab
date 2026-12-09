@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang=\'en\'>
+<head>
+<meta charset=\'UTF-8\'>
+<meta name=\'viewport\' content=\'width=device-width, initial-scale=1.0\'>
+<title>Phi Phi Karst Optics Bench</title>
+<style>
+body, html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: '#05110a';
+  color: '#4ade80';
+  font-family: monospace;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.bench-container {
+  width: 95vw;
+  height: 88vh;
+  background: '#07160d';
+  border: 2px solid '#153822';
+  box-shadow: inset 0 0 40px rgba(5, 17, 10, 0.9), 0 0 20px rgba(74, 222, 128, 0.15);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+header {
+  padding: 12px 20px;
+  border-bottom: 1px solid '#153822';
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: '#06130b';
+}
+h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 2px;
+  color: '#4ade80';
+  text-shadow: 0 0 8px rgba(74, 222, 128, 0.4);
+}
+.status-display {
+  font-size: 0.85rem;
+  color: '#fbbf24';
+  text-shadow: 0 0 6px rgba(251, 191, 36, 0.3);
+}
+.canvas-wrap {
+  flex: 1;
+  position: relative;
+  cursor: crosshair;
+  overflow: hidden;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.footer-bar {
+  padding: 8px 20px;
+  border-top: 1px solid '#153822';
+  font-size: 0.75rem;
+  color: '#22543d';
+  display: flex;
+  justify-content: space-between;
+}
+</style>
+</head>
+<body>
+<div class=\'bench-container\'>
+  <header>
+    <h1>PHI PHI KARST OPTICS BENCH</h1>
+    <div class=\'status-display\' id=\'statusText\'>GRATING: 3.50Hz | PHASE: 0.45rad | STATE: ACTIVE</div>
+  </header>
+  <div class=\'canvas-wrap\'>
+    <canvas id=\'crtCanvas\'></canvas>
+  </div>
+  <div class=\'footer-bar\'>
+    <span>DRAG ON SCOPE TO MUTATE WAVELENGTH & PHASE</span>
+    <span>PRESS [SPACE] TO TOGGLE ECO-MAINTENANCE FREEZE</span>
+  </div>
+</div>
+<script>
+function computeDiffractionStep(frequency, phase, time) {
+  const points = [];
+  const samples = 120;
+  let totalEnergy = 0;
+
+  for (let i = 0; i < samples; i++) {
+    const t = (i / samples) * Math.PI * 2;
+    const x = Math.sin(t * frequency + phase + time);
+    const y = Math.cos(t * 1.5 - time * 0.5) * Math.sin(t + phase);
+    points.push({ x, y });
+    totalEnergy += Math.abs(x * y);
+  }
+
+  return {
+    frequency,
+    phase,
+    time,
+    energy: Number((totalEnergy / samples).toFixed(4)),
+    points
+  };
+}
+
+const canvas = document.getElementById('crtCanvas');
+const ctx = canvas.getContext('2d');
+const statusText = document.getElementById('statusText');
+
+let state = {
+  frequency: 3.5,
+  phase: 0.45,
+  amplitude: 1.2,
+  frozen: false,
+  time: 0
+};
+
+function resize() {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let isDragging = false;
+
+canvas.addEventListener('mousedown', function(e) {
+  isDragging = true;
+  updateFromMouse(e);
+});
+
+window.addEventListener('mousemove', function(e) {
+  if (isDragging) updateFromMouse(e);
+});
+
+window.addEventListener('mouseup', function() {
+  isDragging = false;
+});
+
+window.addEventListener('keydown', function(e) {
+  if (e.code === 'Space') {
+    state.frozen = !state.frozen;
+    e.preventDefault();
+  }
+});
+
+function updateFromMouse(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  state.frequency = Number((0.5 + (x / rect.width) * 9.5).toFixed(2));
+  state.phase = Number(((y / rect.height) * Math.PI * 2).toFixed(2));
+}
+
+function render() {
+  if (!state.frozen) {
+    state.time += 0.03;
+  }
+  
+  const stepData = computeDiffractionStep(state.frequency, state.phase, state.time);
+  
+  ctx.fillStyle = '#05110a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  ctx.strokeStyle = '#0d2816';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+  }
+  ctx.stroke();
+  
+  ctx.strokeStyle = '#153822';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, cy);
+  ctx.lineTo(canvas.width, cy);
+  ctx.moveTo(cx, 0);
+  ctx.lineTo(cx, canvas.height);
+  ctx.stroke();
+  
+  ctx.strokeStyle = '#4ade80';
+  ctx.shadowColor = '#4ade80';
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  
+  const points = stepData.points;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const px = cx + p.x * (cx * 0.7);
+    const py = cy + p.y * (cy * 0.7);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  
+  ctx.strokeStyle = '#fbbf24';
+  ctx.shadowColor = '#fbbf24';
+  ctx.shadowBlur = 8;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const px = cx + (p.x * 0.95) * (cx * 0.7);
+    const py = cy + (p.y * 0.5 + Math.sin(state.time * 2) * 0.2) * (cy * 0.7);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  
+  statusText.innerText = 'GRATING: ' + state.frequency.toFixed(2) + 'Hz | PHASE: ' + state.phase.toFixed(2) + 'rad | ENERGY: ' + stepData.energy.toFixed(3) + ' | STATE: ' + (state.frozen ? 'FROZEN (ECO)' : 'ACTIVE');
+  
+  requestAnimationFrame(render);
+}
+
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
