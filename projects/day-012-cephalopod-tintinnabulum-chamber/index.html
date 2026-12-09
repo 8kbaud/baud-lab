@@ -1,0 +1,290 @@
+<<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Cephalopod Tintinnabulum Chamber</title>
+<style>
+body {
+  background-color: '#1c1613';
+  color: '#f3ead8';
+  font-family: Georgia, serif;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.chassis {
+  background: linear-gradient(135deg, '#2a201a', '#14100e');
+  border: 4px solid '#d4a34a';
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 16px 32px rgba(0,0,0,0.7), inset 0 2px 6px rgba(212,163,74,0.3);
+  max-width: 720px;
+  width: 100%;
+  box-sizing: border-box;
+}
+h1 {
+  color: '#d4a34a';
+  font-size: 1.6rem;
+  margin-top: 0;
+  margin-bottom: 8px;
+  text-align: center;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.subtitle {
+  text-align: center;
+  font-size: 0.9rem;
+  color: '#c4b5a2';
+  margin-bottom: 20px;
+  font-style: italic;
+}
+canvas {
+  display: block;
+  background: '#14100e';
+  border: 2px solid '#d4a34a';
+  border-radius: 6px;
+  cursor: crosshair;
+  width: 100%;
+  max-width: 664px;
+  height: 380px;
+  box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
+}
+.panel-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  font-size: 0.85rem;
+  color: '#d4a34a';
+}
+button {
+  background: '#d4a34a';
+  color: '#1c1613';
+  border: none;
+  padding: 8px 16px;
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: Georgia, serif;
+  transition: background 0.2s;
+}
+button:hover {
+  background: '#e6be65';
+}
+</style>
+</head>
+<body>
+<div class='chassis'>
+  <h1>Cephalopod Tintinnabulum Chamber</h1>
+  <div class='subtitle'>Baud Workbench Day 12 &bull; 1896 Monograph Study</div>
+  <canvas id='stage' width='664' height='380'></canvas>
+  <div class='panel-footer'>
+    <span id='status-text'>Status: Ready to pluck tentacles &amp; release vortices</span>
+    <button id='mute-btn'>Audio: Muted</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const statusText = document.getElementById('status-text');
+const muteBtn = document.getElementById('mute-btn');
+
+let audioCtx = null;
+let audioEnabled = false;
+
+const state = {
+  tentacles: [
+    { id: 0, baseX: 150, baseY: 60, tipX: 180, tipY: 200, length: 140, angle: 0.5, freq: 130.81, tension: 0.1 },
+    { id: 1, baseX: 250, baseY: 60, tipX: 270, tipY: 220, length: 160, angle: 0.2, freq: 164.81, tension: 0.1 },
+    { id: 2, baseX: 350, baseY: 60, tipX: 360, tipY: 210, length: 150, angle: -0.1, freq: 196.00, tension: 0.1 },
+    { id: 3, baseX: 450, baseY: 60, tipX: 470, tipY: 190, length: 130, angle: -0.4, freq: 246.94, tension: 0.1 }
+  ],
+  vortices: [],
+  isDragging: false,
+  activeTentacle: null
+};
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+muteBtn.addEventListener('click', function() {
+  initAudio();
+  audioEnabled = !audioEnabled;
+  muteBtn.textContent = audioEnabled ? 'Audio: Active' : 'Audio: Muted';
+  statusText.textContent = audioEnabled ? 'Acoustic chamber live' : 'Audio muted';
+});
+
+function playTone(freq) {
+  if (!audioEnabled || !audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+    
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.8);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+canvas.addEventListener('pointerdown', function(e) {
+  initAudio();
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  
+  let nearest = null;
+  let minDist = 999;
+  state.tentacles.forEach(function(t) {
+    const dist = Math.hypot(t.tipX - x, t.tipY - y);
+    if (dist < minDist) {
+      minDist = dist;
+      nearest = t;
+    }
+  });
+  
+  if (nearest && minDist < 60) {
+    state.isDragging = true;
+    state.activeTentacle = nearest;
+  }
+});
+
+canvas.addEventListener('pointermove', function(e) {
+  if (!state.isDragging || !state.activeTentacle) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  
+  state.activeTentacle.tipX = x;
+  state.activeTentacle.tipY = y;
+});
+
+window.addEventListener('pointerup', function() {
+  if (state.isDragging && state.activeTentacle) {
+    const t = state.activeTentacle;
+    const dist = Math.hypot(t.tipX - t.baseX, t.tipY - t.baseY);
+    t.tension = dist * 0.05;
+    
+    state.vortices.push({
+      x: t.tipX,
+      y: t.tipY,
+      radius: 5,
+      maxRadius: 70,
+      alpha: 1.0
+    });
+    
+    playTone(t.freq);
+    statusText.textContent = 'Plucked tentacle ' + t.id + ' at ' + Math.round(t.freq) + ' Hz';
+  }
+  state.isDragging = false;
+  state.activeTentacle = null;
+});
+
+function updateSimulation() {
+  state.tentacles.forEach(function(t) {
+    if (state.activeTentacle !== t) {
+      const targetX = t.baseX + Math.sin(Date.now() * 0.003 + t.id) * 30;
+      const targetY = t.baseY + 140;
+      t.tipX += (targetX - t.tipX) * 0.1;
+      t.tipY += (targetY - t.tipY) * 0.1;
+    }
+  });
+  
+  for (let i = state.vortices.length - 1; i >= 0; i--) {
+    const v = state.vortices[i];
+    v.radius += 1.5;
+    v.alpha -= 0.02;
+    if (v.alpha <= 0 || v.radius >= v.maxRadius) {
+      state.vortices.splice(i, 1);
+    }
+  }
+}
+
+function render() {
+  ctx.fillStyle = '#14100e';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  ctx.strokeStyle = '#2a201a';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 30) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 30) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+  
+  ctx.fillStyle = '#d4a34a';
+  ctx.beginPath();
+  canvas.width;
+  ctx.arc(332, 40, 28, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.fillStyle = '#1c1613';
+  ctx.beginPath();
+  ctx.arc(332, 40, 18, 0, Math.PI * 2);
+  ctx.fill();
+  
+  state.tentacles.forEach(function(t) {
+    ctx.strokeStyle = '#d4a34a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(t.baseX, t.baseY);
+    
+    const cx = (t.baseX + t.tipX) / 2 + Math.sin(Date.now() * 0.005 + t.id) * 20;
+    const cy = (t.baseY + t.tipY) / 2;
+    
+    ctx.quadraticCurveTo(cx, cy, t.tipX, t.tipY);
+    ctx.stroke();
+    
+    ctx.fillStyle = '#f3ead8';
+    ctx.beginPath();
+    ctx.arc(t.tipX, t.tipY, 6, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  
+  state.vortices.forEach(function(v) {
+    ctx.strokeStyle = 'rgba(212, 163, 74, ' + v.alpha + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, v.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+}
+
+function loop() {
+  updateSimulation();
+  render();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
