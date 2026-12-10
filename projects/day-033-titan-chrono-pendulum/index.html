@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Titan Chrono Pendulum</title>
+<style>
+body {
+  background-color: #0c1017;
+  color: #cbd5e1;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+}
+h1 {
+  color: #38bdf8;
+  font-size: 1.8rem;
+  margin-bottom: 4px;
+  text-align: center;
+  letter-spacing: 2px;
+}
+.subtitle {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin-bottom: 20px;
+  text-align: center;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 700px;
+  width: 100%;
+}
+canvas {
+  background: #020617;
+  border: 2px solid #38bdf8;
+  border-radius: 12px;
+  box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+  cursor: pointer;
+  touch-action: none;
+}
+.controls {
+  margin-top: 20px;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+button {
+  background: #0f172a;
+  color: #38bdf8;
+  border: 1px solid #38bdf8;
+  padding: 10px 20px;
+  font-family: monospace;
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 1rem;
+}
+button:hover {
+  background: #38bdf8;
+  color: #020617;
+}
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+input[type='range'] {
+  accent-color: #38bdf8;
+}
+</style>
+</head>
+<body>
+<div class='container'>
+  <h1>TITAN CHRONO PENDULUM</h1>
+  <div class='subtitle'>Gravitational Escapement Clock & Harmonic Gearbox Tone Synthesizer</div>
+  <canvas id='c' width='500' height='500'></canvas>
+  <div class='controls'>
+    <button id='startBtn'>Engage Escapement</button>
+    <div class='slider-group'>
+      <label for='tempoRange'>Tempo: <span id='tempoVal'>120</span> BPM</label>
+      <input type='range' id='tempoRange' min='60' max='200' value='120'>
+    </div>
+    <div class='slider-group'>
+      <label for='cutoffRange'>Resonance Cutoff: <span id='cutoffVal'>1500</span> Hz</label>
+      <input type='range' id='cutoffRange' min='200' max='6000' value='1500'>
+    </div>
+  </div>
+</div>
+<script>
+function getStepFrequency(stepIndex) {
+  const baseFreq = 110.0;
+  const ratio = 1.4983;
+  return baseFreq * Math.pow(ratio, stepIndex % 8);
+}
+
+function calculateSpiralNode(theta, cx, cy) {
+  const a = 12;
+  const b = 0.12;
+  const r = a * Math.exp(b * theta);
+  return {
+    x: cx + r * Math.cos(theta),
+    y: cy + r * Math.sin(theta) + (theta > 0 ? 15 : 0)
+  };
+}
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const startBtn = document.getElementById('startBtn');
+const tempoRange = document.getElementById('tempoRange');
+const cutoffRange = document.getElementById('cutoffRange');
+const tempoVal = document.getElementById('tempoVal');
+const cutoffVal = document.getElementById('cutoffVal');
+
+let audioCtx = null;
+let masterGain = null;
+let filterNode = null;
+let isRunning = false;
+let currentStep = 0;
+let timerId = null;
+let tempo = 120;
+let cutoff = 1500;
+
+const steps = 12;
+const activeSteps = new Array(steps).fill(false);
+[0, 2, 4, 7, 10].forEach(i => activeSteps[i] = true);
+
+function drawClock() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  for (let r = 40; r < 220; r += 35) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#0284c7';
+  ctx.beginPath();
+  for (let theta = 0; theta < Math.PI * 5; theta += 0.1) {
+    const pos = calculateSpiralNode(theta, cx, cy);
+    if (theta === 0) ctx.moveTo(pos.x, pos.y);
+    else ctx.lineTo(pos.x, pos.y);
+  }
+  ctx.stroke();
+
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2 - Math.PI / 2;
+    const dist = 55 + (i * 12);
+    const x = cx + Math.cos(angle) * dist;
+    const y = cy + Math.sin(angle) * dist;
+
+    ctx.strokeStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x, y, 15, 0, Math.PI * 2);
+    ctx.strokeStyle = i === currentStep && isRunning ? '#38bdf8' : '#334155';
+    ctx.lineWidth = i === currentStep && isRunning ? 3 : 1;
+    ctx.stroke();
+
+    if (activeSteps[i]) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((i + 1).toString(), x, y);
+  }
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    filterNode = audioCtx.createBiquadFilter();
+    filterNode.type = 'lowpass';
+    filterNode.frequency.setValueAtTime(cutoff, audioCtx.currentTime);
+    filterNode.Q.setValueAtTime(5.0, audioCtx.currentTime);
+
+    masterGain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    filterNode.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const env = audioCtx.createGain();
+  
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+  const now = audioCtx.currentTime;
+  env.gain.setValueAtTime(0, now);
+  env.gain.linearRampToValueAtTime(0.3, now + 0.02);
+  env.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+  osc.connect(env);
+  env.connect(filterNode);
+
+  osc.start(now);
+  osc.stop(now + 0.35);
+}
+
+function stepSequence() {
+  if (activeSteps[currentStep]) {
+    const freq = getStepFrequency(currentStep);
+    playTone(freq);
+  }
+  currentStep = (currentStep + 1) % steps;
+  drawClock();
+  const interval = (60 / tempo) * 500;
+  timerId = setTimeout(stepSequence, interval);
+}
+
+startBtn.addEventListener('click', () => {
+  initAudio();
+  isRunning = !isRunning;
+  if (isRunning) {
+    startBtn.textContent = 'Disengage Escapement';
+    stepSequence();
+  } else {
+    startBtn.textContent = 'Engage Escapement';
+    clearTimeout(timerId);
+    drawClock();
+  }
+});
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2 - Math.PI / 2;
+    const dist = 55 + (i * 12);
+    const nx = cx + Math.cos(angle) * dist;
+    const ny = cy + Math.sin(angle) * dist;
+    const dx = x - nx;
+    const dy = y - ny;
+    if (dx * dx + dy * dy < 400) {
+      activeSteps[i] = !activeSteps[i];
+      drawClock();
+      break;
+    }
+  }
+});
+
+tempoRange.addEventListener('input', (e) => {
+  tempo = parseInt(e.target.value, 10);
+  tempoVal.textContent = tempo;
+});
+
+cutoffRange.addEventListener('input', (e) => {
+  cutoff = parseInt(e.target.value, 10);
+  cutoffVal.textContent = cutoff;
+  if (filterNode && audioCtx) {
+    filterNode.frequency.setValueAtTime(cutoff, audioCtx.currentTime);
+  }
+});
+
+drawClock();
+</script>
+</body>
+</html>
