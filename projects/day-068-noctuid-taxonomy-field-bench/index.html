@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Noctuid Taxonomy Field Bench</title>
+<style>
+body {
+  background-color: #1c1613;
+  color: #f3ead8;
+  font-family: Georgia, serif;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  color: #d4a34a;
+  margin-bottom: 5px;
+  text-align: center;
+}
+.subtitle {
+  color: #b08d57;
+  font-style: italic;
+  margin-bottom: 20px;
+  font-size: 0.9rem;
+}
+.bench {
+  background: #241b17;
+  border: 3px solid #d4a34a;
+  border-radius: 8px;
+  padding: 20px;
+  width: 100%;
+  max-width: 900px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+}
+.toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+button {
+  background: #d4a34a;
+  color: #1c1613;
+  border: none;
+  padding: 8px 14px;
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+}
+button:hover {
+  background: #e5b865;
+}
+.stage-container {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.specimen-list {
+  flex: 1;
+  min-width: 250px;
+  background: #15100e;
+  border: 1px solid #4a382c;
+  padding: 10px;
+  border-radius: 6px;
+  max-height: 450px;
+  overflow-y: auto;
+}
+.specimen-item {
+  padding: 8px;
+  margin-bottom: 6px;
+  background: #241b17;
+  border-left: 4px solid #d4a34a;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.specimen-item:hover {
+  background: #322620;
+}
+.workbench-canvas {
+  flex: 2;
+  min-width: 350px;
+  background: #f3ead8;
+  color: #1c1613;
+  border: 4px solid #4a382c;
+  border-radius: 6px;
+  padding: 15px;
+  position: relative;
+}
+h3 { margin-top: 0; color: #5c3a21; }
+.stats {
+  font-size: 0.85rem;
+  margin-top: 10px;
+  line-height: 1.4;
+}
+</style>
+</head>
+<body>
+<h1>Noctuid Taxonomy Field Bench</h1>
+<div class='subtitle'>Baud's Den Workbench — 1968 Reference Cabinet</div>
+<div class='bench'>
+  <div class='toolbar'>
+    <button id='btn-merge'>Merge Selected Subclass</button>
+    <button id='btn-reset'>Reset Taxonomy Tree</button>
+    <button id='btn-dissect'>Toggle Venation Overlay</button>
+  </div>
+  <div class='stage-container'>
+    <div class='specimen-list' id='specimen-list'>
+      <h3>Cabinet Drawers</h3>
+    </div>
+    <div class='workbench-canvas' id='workbench-canvas'>
+      <h3 id='spec-title'>Select a Specimen</h3>
+      <svg id='spec-svg' width='100%' height='220' viewBox='0 0 300 200' style='background:#e6dcce; border-radius:4px;'>
+        <g id='svg-wings'></g>
+      </svg>
+      <div class='stats' id='spec-details'>
+        Click a specimen drawer entry to mount it on the parchment stage for morphological analysis.
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function createTaxonomyTree() {
+  return {
+    subclassesMerged: false,
+    specimens: [
+      { id: 's1', genus: 'Sympistis', species: 'badistria', subfamily: 'Oncocnemidinae', group: 'Macrolepidoptera', genitaliaType: 'Valva uncinate bifurcate', rank: 'Species', notes: 'Classic 1968 monograph plate specimen with robust thoracic scaling.' },
+      { id: 's2', genus: 'Sympistis', species: 'funebris', subfamily: 'Oncocnemidinae', group: 'Macrolepidoptera', genitaliaType: 'Saccus elongate acute', rank: 'Species', notes: 'Alpine tundra morph with distinctive dark forewing banding.' },
+      { id: 's3', genus: 'Apamea', species: 'remissa', subfamily: 'Noctuinae', group: 'Hadenini', genitaliaType: 'Clasper curved spine', rank: 'Species', notes: 'Widespread woodland flyer noted in early taxonomic keys.' },
+      { id: 's4', genus: 'Lacinipolia', species: 'lustralis', subfamily: 'Noctuinae', group: 'Hadenini', genitaliaType: 'Aedeagus cornuti cluster', rank: 'Species', notes: 'Delicate olive-grey scaling requiring slide preparation.' }
+    ]
+  };
+}
+
+function getSpecimenDetails(state, id) {
+  var found = state.specimens.find(function(s) { return s.id === id; });
+  if (!found) return state.specimens[0];
+  return found;
+}
+
+function mergeSubclasses(state, targetId) {
+  var target = state.specimens.find(function(s) { return s.id === targetId; });
+  if (!target) return state;
+  
+  var updated = state.specimens.map(function(s) {
+    if (s.subfamily === target.subfamily) {
+      return Object.assign({}, s, { group: s.group + ' (Merged Clade)' });
+    }
+    return s;
+  });
+
+  return {
+    subclassesMerged: true,
+    specimens: updated
+  };
+}
+
+var state = createTaxonomyTree();
+var selectedId = state.specimens[0].id;
+var showVenation = true;
+
+function render() {
+  var listEl = document.getElementById('specimen-list');
+  listEl.innerHTML = '<h3>Cabinet Drawers (' + state.specimens.length + ')</h3>';
+  
+  state.specimens.forEach(function(s) {
+    var item = document.createElement('div');
+    item.className = 'specimen-item';
+    item.style.borderColor = s.id === selectedId ? '#d4a34a' : '#5c3a21';
+    item.innerHTML = '<strong>' + s.genus + '</strong> ' + s.species + '<br><small>Subfamily: ' + s.subfamily + '</small>';
+    item.onclick = function() {
+      selectedId = s.id;
+      render();
+    };
+    listEl.appendChild(item);
+  });
+
+  var spec = getSpecimenDetails(state, selectedId);
+  document.getElementById('spec-title').innerText = spec.genus + ' ' + spec.species + ' (' + spec.subfamily + ')';
+  
+  var svgWings = document.getElementById('svg-wings');
+  var svgContent = '<path d="M 150 100 Q 80 30 40 90 Q 70 160 150 190 Q 230 160 260 90 Q 220 30 150 100 Z" fill="#3b2f2f" stroke="#d4a34a" stroke-width="2"/>';
+  if (showVenation) {
+    svgContent += '<line x1="150" y1="100" x2="50" y2="70" stroke="#d4a34a" stroke-dasharray="3,3"/>';
+    svgContent += '<line x1="150" y1="100" x2="70" y2="130" stroke="#d4a34a" stroke-dasharray="3,3"/>';
+    svgContent += '<line x1="150" y1="100" x2="250" y2="70" stroke="#d4a34a" stroke-dasharray="3,3"/>';
+    svgContent += '<line x1="150" y1="100" x2="230" y2="130" stroke="#d4a34a" stroke-dasharray="3,3"/>';
+  }
+  svgWings.innerHTML = svgContent;
+
+  document.getElementById('spec-details').innerHTML = 
+    '<strong>Monographic Group:</strong> ' + spec.group + '<br>' +
+    '<strong>Genitalia Structure:</strong> ' + spec.genitaliaType + '<br>' +
+    '<strong>Taxonomic Rank:</strong> ' + spec.rank + '<br>' +
+    '<strong>Description:</strong> ' + spec.notes;
+}
+
+document.getElementById('btn-merge').onclick = function() {
+  state = mergeSubclasses(state, selectedId);
+  render();
+};
+
+document.getElementById('btn-reset').onclick = function() {
+  state = createTaxonomyTree();
+  selectedId = state.specimens[0].id;
+  render();
+};
+
+document.getElementById('btn-dissect').onclick = function() {
+  showVenation = !showVenation;
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
