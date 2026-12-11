@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Constructivist Kinetic Glyph Synthesizer</title>
+<style>
+body {
+  margin: 0;
+  background-color: #f5f5f4;
+  color: #1c1917;
+  font-family: 'Courier New', Courier, monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 100vh;
+  padding: 20px;
+}
+header {
+  border-bottom: 4px solid #1c1917;
+  width: 100%;
+  max-width: 800px;
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+h1 {
+  font-size: 1.4rem;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+.tag {
+  font-size: 0.8rem;
+  background: #dc2626;
+  color: #f5f5f4;
+  padding: 4px 8px;
+  font-weight: bold;
+}
+#container {
+  width: 100%;
+  max-width: 800px;
+  border: 3px solid #1c1917;
+  background: #ffffff;
+  box-shadow: 8px 8px 0px #1c1917;
+  padding: 16px;
+  box-sizing: border-box;
+}
+canvas {
+  width: 100%;
+  height: 360px;
+  background: #fafaf9;
+  border: 2px solid #1c1917;
+  display: block;
+  cursor: crosshair;
+}
+.controls {
+  margin-top: 16px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+button {
+  background: #2563eb;
+  color: #f5f5f4;
+  border: 2px solid #1c1917;
+  padding: 10px 18px;
+  font-weight: bold;
+  cursor: pointer;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0px #1c1917;
+}
+button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #1c1917;
+}
+.info {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Constructivist Glyph Generator</h1>
+  <div class='tag'>TYPO-KINETIC LAB 1928</div>
+</header>
+<div id='container'>
+  <canvas id='glyphCanvas' width='768' height='360'></canvas>
+  <div class='controls'>
+    <button id='startBtn'>Initialize Audio System</button>
+    <button id='addGlyphBtn'>Spawn Glyph</button>
+    <button id='resetBtn'>Clear Matrix</button>
+  </div>
+  <div class='info'>
+    <strong>Operator Directive:</strong> Drag geometric typography nodes across the constructivist coordinate plane. Collision and spacing modulate harmonic oscillator pulses and frequency pitch. Red = dc2626, Blue = 2563eb, Yellow = ca8a04.
+  </div>
+</div>
+<script>
+let audioCtx = null;
+let analyser = null;
+let isRunning = false;
+
+function createGlyphMatrix(count, width, height) {
+  const glyphs = [];
+  const chars = ['A', 'E', 'O', 'X', 'Z', 'V', 'M', 'H'];
+  for (let i = 0; i < count; i++) {
+    glyphs.push({
+      char: chars[i % chars.length],
+      x: (width / (count + 1)) * (i + 1),
+      y: height / 2 + Math.cos(i) * 50,
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: (Math.random() - 0.5) * 1.2,
+      size: 28 + (i * 4)
+    });
+  }
+  return { glyphs };
+}
+
+function calculateGlyphFrequency(x, y, width, height) {
+  const nx = x / width;
+  const ny = y / height;
+  const minFreq = 100;
+  const maxFreq = 900;
+  const freq = minFreq + ((nx * 0.7 + ny * 0.3) % 1) * (maxFreq - minFreq);
+  return Math.round(freq);
+}
+
+function validateMatrixState(matrix) {
+  return Array.isArray(matrix.glyphs) && matrix.glyphs.length > 0;
+}
+
+const canvas = document.getElementById('glyphCanvas');
+const ctx = canvas.getContext('2d');
+let matrix = createGlyphMatrix(5, canvas.width, canvas.height);
+let activeIndex = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+}
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  initAudio();
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  isRunning = true;
+  document.getElementById('startBtn').textContent = 'Matrix Active';
+});
+
+document.getElementById('addGlyphBtn').addEventListener('click', () => {
+  if (matrix.glyphs.length < 8) {
+    const chars = ['R', 'K', 'T', 'N', 'S'];
+    matrix.glyphs.push({
+      char: chars[Math.floor(Math.random() * chars.length)],
+      x: Math.random() * (canvas.width - 100) + 50,
+      y: Math.random() * (canvas.height - 100) + 50,
+      vx: (Math.random() - 0.5) * 1.5,
+      vy: (Math.random() - 0.5) * 1.5,
+      size: 32
+    });
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  matrix = createGlyphMatrix(5, canvas.width, canvas.height);
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  matrix.glyphs.forEach((g, idx) => {
+    const dist = Math.hypot(g.x - mx, g.y - my);
+    if (dist < 25) {
+      activeIndex = idx;
+    }
+  });
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (activeIndex === null) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  matrix.glyphs[activeIndex].x = Math.max(30, Math.min(canvas.width - 30, mx));
+  matrix.glyphs[activeIndex].y = Math.max(30, Math.min(canvas.height - 30, my));
+});
+
+window.addEventListener('mouseup', () => {
+  activeIndex = null;
+});
+
+function playPulse(freq) {
+  if (!audioCtx || !isRunning) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
+  osc.connect(gain);
+  gain.connect(analyser);
+  analyser.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.25);
+}
+
+let frame = 0;
+function render() {
+  requestAnimationFrame(render);
+  frame++;
+
+  ctx.fillStyle = '#fafaf9';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Geometric grid background
+  ctx.strokeStyle = '#e7e5e4';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+
+  // Update movement
+  matrix.glyphs.forEach((g, idx) => {
+    if (idx !== activeIndex) {
+      g.x += g.vx;
+      g.y += g.vy;
+      if (g.x < 30 || g.x > canvas.width - 30) g.vx *= -1;
+      if (g.y < 30 || g.y > canvas.height - 30) g.vy *= -1;
+    }
+  });
+
+  // Connective vector lines
+  for (let i = 0; i < matrix.glyphs.length; i++) {
+    for (let j = i + 1; j < matrix.glyphs.length; j++) {
+      const g1 = matrix.glyphs[i];
+      const g2 = matrix.glyphs[j];
+      const dist = Math.hypot(g1.x - g2.x, g1.y - g2.y);
+      if (dist < 180) {
+        ctx.strokeStyle = (i + j) % 2 === 0 ? '#dc2626' : '#2563eb';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(g1.x, g1.y);
+        ctx.lineTo(g2.x, g2.y);
+        ctx.stroke();
+
+        if (frame % 50 === 0 && i === 0 && j === 1) {
+          const freq = calculateGlyphFrequency(g1.x, g1.y, canvas.width, canvas.height);
+          playPulse(freq);
+        }
+      }
+    }
+  }
+
+  // Draw glyphs
+  matrix.glyphs.forEach((g) => {
+    ctx.fillStyle = '#ca8a04';
+    ctx.strokeStyle = '#1c1917';
+    ctx.lineWidth = 3;
+    ctx.fillRect(g.x - 18, g.y - 18, 36, 36);
+    ctx.strokeRect(g.x - 18, g.y - 18, 36, 36);
+
+    ctx.fillStyle = '#1c1917';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(g.char, g.x - 7, g.y + 8);
+  });
+
+  // Oscilloscope waveform
+  if (analyser) {
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteTimeDomainData(dataArray);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const sliceWidth = canvas.width / dataArray.length;
+    let x = 0;
+    for (let i = 0; i < dataArray.length; i++) {
+      const v = dataArray[i] / 128.0;
+      const y = (v * 35) + (canvas.height - 45);
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+      x += sliceWidth;
+    }
+    ctx.stroke();
+  }
+}
+
+render();
+</script>
+</body>
+</html>
