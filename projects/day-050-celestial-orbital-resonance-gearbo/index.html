@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Celestial Orbital Resonance Gearbox</title>
+<style>
+body { margin: 0; background: #0b0f19; font-family: monospace; color: #c9d1d9; overflow: hidden; }
+#canvasContainer { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; }
+header { padding: 20px 30px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #58a6ff; background: #0b0f19; z-index: 10; }
+h1 { font-size: 1.5rem; margin: 0; font-weight: 800; letter-spacing: -0.05em; color: #58a6ff; }
+.meta { font-size: 0.8rem; color: #8b949e; }
+canvas { display: block; width: 100%; height: calc(100vh - 75px); cursor: crosshair; }
+</style>
+</head>
+<body>
+<div id="canvasContainer">
+<header>
+<h1>CELESTIAL ORBITAL RESONANCE GEARBOX</h1>
+<div class='meta'>ORRERY KINEMATICS &bull; DAY 51 &bull; 60FPS ORBIT</div>
+</header>
+<canvas id='simCanvas'></canvas>
+</div>
+<script>
+function createInitialState(width, height) {
+  const gears = [];
+  const count = 12;
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2;
+    const dist = 80 + (i % 3) * 60;
+    gears.push({
+      id: i,
+      x: width / 2 + Math.cos(angle) * dist,
+      y: height / 2 + Math.sin(angle) * dist,
+      radius: 15 + (i % 4) * 6,
+      rotation: Math.random() * Math.PI,
+      speed: 0.01 + (i % 5) * 0.005,
+      teeth: 8 + (i % 6) * 2,
+      orbitRadius: dist,
+      orbitAngle: angle
+    });
+  }
+  return {
+    gears,
+    resonance: 1.0
+  };
+}
+
+function updateSimulation(state, width, height, pointer) {
+  const cx = width / 2;
+  const cy = height / 2;
+  
+  let resonance = state.resonance;
+  if (resonance > 1.0) {
+    resonance -= 0.01;
+    if (resonance < 1.0) resonance = 1.0;
+  }
+  
+  const newGears = state.gears.map(gear => {
+    let orbitAngle = gear.orbitAngle + gear.speed * resonance;
+    let rotation = gear.rotation + gear.speed * 2;
+    
+    let x = cx + Math.cos(orbitAngle) * gear.orbitRadius;
+    let y = cy + Math.sin(orbitAngle) * gear.orbitRadius;
+    
+    if (pointer && pointer.active) {
+      const dx = pointer.x - x;
+      const dy = pointer.y - y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 150 && dist > 1) {
+        orbitAngle += (dx / dist) * 0.02;
+      }
+    }
+    
+    return {
+      ...gear,
+      x,
+      y,
+      orbitAngle,
+      rotation
+    };
+  });
+
+  return {
+    gears: newGears,
+    resonance
+  };
+}
+
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight - 75;
+
+window.addEventListener('resize', () => {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight - 75;
+});
+
+let state = createInitialState(width, height);
+let pointer = { x: 0, y: 0, active: false };
+
+canvas.addEventListener('pointerdown', (e) => {
+  pointer.x = e.offsetX;
+  pointer.y = e.offsetY;
+  pointer.active = true;
+  state.resonance = 2.5;
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  pointer.x = e.offsetX;
+  pointer.y = e.offsetY;
+});
+
+canvas.addEventListener('pointerup', () => {
+  pointer.active = false;
+});
+
+function render() {
+  state = updateSimulation(state, width, height, pointer);
+  
+  ctx.fillStyle = '#0b0f19';
+  ctx.fillRect(0, 0, width, height);
+  
+  ctx.strokeStyle = 'rgba(88, 166, 255, 0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < width; x += 50) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < height; y += 50) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+  
+  ctx.strokeStyle = 'rgba(88, 166, 255, 0.2)';
+  ctx.lineWidth = 1;
+  state.gears.forEach(gear => {
+    ctx.beginPath();
+    ctx.arc(width / 2, height / 2, gear.orbitRadius, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  
+  state.gears.forEach(gear => {
+    ctx.save();
+    ctx.translate(gear.x, gear.y);
+    ctx.rotate(gear.rotation);
+    
+    ctx.fillStyle = '#161b22';
+    ctx.strokeStyle = '#58a6ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, gear.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    
+    ctx.fillStyle = '#58a6ff';
+    ctx.fillRect(-2, -gear.radius - 4, 4, 6);
+    ctx.fillRect(-2, gear.radius - 2, 4, 6);
+    ctx.fillRect(-gear.radius - 4, -2, 6, 4);
+    ctx.fillRect(gear.radius - 2, -2, 6, 4);
+    
+    ctx.restore();
+  });
+  
+  requestAnimationFrame(render);
+}
+
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
