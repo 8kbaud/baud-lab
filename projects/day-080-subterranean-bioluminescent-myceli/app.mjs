@@ -1,0 +1,7 @@
+export function createSimulation(width, height) { return { spores: [{ x: width / 2, y: height / 2, vx: 15, vy: -10, energy: 100 }], nodes: [{ x: width / 2 + 120, y: height / 2 - 80 }] }; }
+
+export function addSpore(state, x, y) { const angle = Math.random() * Math.PI * 2; const speed = 20 + Math.random() * 30; return { ...state, spores: [...state.spores, { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, energy: 100 }] }; }
+
+export function addNode(state, x, y) { return { ...state, nodes: [...state.nodes, { x, y }] }; }
+
+export function updateSimulation(state, width, height, dt) { const updatedSpores = state.spores.map(s => { let vx = s.vx; let vy = s.vy; state.nodes.forEach(n => { const dx = n.x - s.x; const dy = n.y - s.y; const distSq = dx * dx + dy * dy + 400; const force = 4000 / distSq; vx += (dx / Math.sqrt(distSq)) * force * dt; vy += (dy / Math.sqrt(distSq)) * force * dt; }); const speed = Math.sqrt(vx * vx + vy * vy); const maxSpeed = 100; if (speed > maxSpeed) { vx = (vx / speed) * maxSpeed; vy = (speed ? vy / speed : 0) * maxSpeed; } let x = s.x + vx * dt; let y = s.y + vy * dt; if (x < 0) x = width; if (x > width) x = 0; if (y < 0) y = height; if (y > height) y = 0; return { x, y, vx, vy, energy: s.energy }; }); return { ...state, spores: updatedSpores }; }
