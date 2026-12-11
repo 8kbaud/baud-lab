@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Constructivist Kinetic Pendulum Oscillator</title>
+<style>
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #121212;
+  color: #e0e0e0;
+  font-family: monospace;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+header {
+  padding: 12px 24px;
+  border-bottom: 2px solid #333;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #1a1a1a;
+  z-index: 10;
+}
+h1 {
+  font-size: 15px;
+  margin: 0;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #ff5252;
+}
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+button {
+  background: #333;
+  color: #fff;
+  border: none;
+  padding: 6px 12px;
+  font-family: monospace;
+  font-size: 12px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+button:hover {
+  background: #ff5252;
+}
+#canvas-container {
+  flex: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Constructivist Kinetic Pendulum Oscillator</h1>
+  <div class='controls'>
+    <span id='node-count'>Nodes: 0</span>
+    <button id='btn-color'>Color: Crimson</button>
+    <button id='btn-clear'>Reset System</button>
+  </div>
+</header>
+<div id='canvas-container'>
+  <canvas id='simCanvas'></canvas>
+</div>
+<script>
+function stepSimulation(nodes, width, height, damping, gravity) {
+  if (damping === undefined) damping = 0.98;
+  if (gravity === undefined) gravity = 0.2;
+  for (let i = 0; i < nodes.length; i++) {
+    let n = nodes[i];
+    let vx = (n.x - n.ox) * damping;
+    let vy = (n.y - n.oy) * damping + gravity;
+    n.ox = n.x;
+    n.oy = n.y;
+    n.x += vx;
+    n.y += vy;
+    
+    if (n.x < 20) { n.x = 20; n.ox = n.x + vx * 0.5; }
+    if (n.x > width - 20) { n.x = width - 20; n.ox = n.x + vx * 0.5; }
+    if (n.y < 20) { n.y = 20; n.oy = n.y + vy * 0.5; }
+    if (n.y > height - 20) { n.y = height - 20; n.oy = n.y + vy * 0.5; }
+  }
+
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      let a = nodes[i];
+      let b = nodes[j];
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      let dist = Math.hypot(dx, dy);
+      let targetDist = 70;
+      if (dist < 140 && dist > 1) {
+        let force = (dist - targetDist) * 0.05;
+        let fx = (dx / dist) * force;
+        let fy = (dy / dist) * force;
+        a.x += fx * 0.5;
+        a.y += fy * 0.5;
+        b.x -= fx * 0.5;
+        b.y -= fy * 0.5;
+      }
+    }
+  }
+  return nodes;
+}
+
+function createNode(x, y, color) {
+  return {
+    x: x,
+    y: y,
+    ox: x + (Math.random() - 0.5) * 4,
+    oy: y + (Math.random() - 0.5) * 4,
+    color: color
+  };
+}
+
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const nodeCountEl = document.getElementById('node-count');
+const btnColor = document.getElementById('btn-color');
+const btnClear = document.getElementById('btn-clear');
+
+let nodes = [];
+const colors = ['#ff5252', '#ffeb3b', '#00e5ff', '#ffffff'];
+let currentColorIdx = 0;
+
+function resize() {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+for(let i = 0; i < 18; i++) {
+  nodes.push(createNode(canvas.width / 2 + (Math.random() - 0.5) * 200, canvas.height / 3 + i * 15, colors[i % colors.length]));
+}
+
+let isDrawing = false;
+
+canvas.addEventListener('pointerdown', (e) => {
+  isDrawing = true;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  nodes.push(createNode(x, y, colors[currentColorIdx]));
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDrawing) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  if (Math.random() < 0.5) {
+    nodes.push(createNode(x + (Math.random() - 0.5) * 10, y + (Math.random() - 0.5) * 10, colors[currentColorIdx]));
+    if (nodes.length > 180) nodes.shift();
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  isDrawing = false;
+});
+
+btnColor.addEventListener('click', () => {
+  currentColorIdx = (currentColorIdx + 1) % colors.length;
+  const names = ['Crimson', 'Yellow', 'Cyan', 'White'];
+  btnColor.style.backgroundColor = colors[currentColorIdx];
+  btnColor.textContent = 'Color: ' + names[currentColorIdx];
+});
+
+btnClear.addEventListener('click', () => {
+  nodes = [];
+});
+
+function drawBackground() {
+  ctx.fillStyle = '#121212';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  ctx.strokeStyle = '#1e1e1e';
+  ctx.lineWidth = 1;
+  const step = 50;
+  for (let x = 0; x < canvas.width; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+}
+
+function loop() {
+  drawBackground();
+
+  stepSimulation(nodes, canvas.width, canvas.height);
+
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      let dx = nodes[i].x - nodes[j].x;
+      let dy = nodes[i].y - nodes[j].y;
+      let dist = Math.hypot(dx, dy);
+      if (dist < 120) {
+        ctx.strokeStyle = '#333333';
+        ctx.beginPath();
+        ctx.moveTo(nodes[i].x, nodes[i].y);
+        ctx.lineTo(nodes[j].x, nodes[j].y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  for (let i = 0; i < nodes.length; i++) {
+    let n = nodes[i];
+    ctx.fillStyle = n.color;
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  nodeCountEl.textContent = 'Nodes: ' + nodes.length;
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
