@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Cytosol Wave Generator</title>
+  <style>
+    :root {
+      --bg-newsprint: #f4f4ef;
+      --ink-black: #111111;
+      --vermilion: #e63946;
+      --border-black: 2px solid #111111;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-newsprint);
+      color: var(--ink-black);
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      padding: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    header {
+      border-bottom: var(--border-black);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 2.6rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+    .subtitle {
+      font-family: monospace;
+      font-size: 0.85rem;
+      margin-top: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .grid-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 768px) {
+      .grid-container { grid-template-columns: 1fr; }
+    }
+    .panel {
+      border: var(--border-black);
+      padding: 20px;
+      background: var(--bg-newsprint);
+      box-shadow: 4px 4px 0px var(--ink-black);
+    }
+    .panel h2 {
+      font-size: 1.1rem;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--ink-black);
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    .sequencer-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .step-btn {
+      aspect-ratio: 1;
+      background: var(--bg-newsprint);
+      border: 2px solid var(--ink-black);
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.1s;
+    }
+    .step-btn.active {
+      background: var(--ink-black);
+      color: var(--bg-newsprint);
+    }
+    .step-btn.current {
+      border-color: var(--vermilion);
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    button.action-btn {
+      background: var(--ink-black);
+      color: var(--bg-newsprint);
+      border: none;
+      padding: 12px 24px;
+      font-weight: 900;
+      text-transform: uppercase;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button.action-btn:hover {
+      background: var(--vermilion);
+    }
+    canvas {
+      width: 100%;
+      height: 180px;
+      background: var(--ink-black);
+      display: block;
+      border: var(--border-black);
+    }
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .slider-group label {
+      font-family: monospace;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+    .slider-group input {
+      accent-color: var(--vermilion);
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cytosol Wave Generator</h1>
+    <div class='subtitle'>Cellular Kinetics Workbench &bull; Molecular Audio Synthesizer</div>
+  </header>
+
+  <div class='grid-container'>
+    <div class='panel'>
+      <h2>Cytosolic Matrix (8 Steps &times; 4 Frequencies)</h2>
+      <div id='matrixContainer'></div>
+      <div class='controls'>
+        <button class='action-btn' id='playBtn'>Initialize Wave</button>
+        <div class='slider-group'>
+          <label for='tempoSlider'>Tempo: <span id='tempoVal'>120</span> BPM</label>
+          <input type='range' id='tempoSlider' min='60' max='200' value='120'>
+        </div>
+      </div>
+    </div>
+
+    <div class='panel'>
+      <h2>Membrane Voltage &amp; Waveform</h2>
+      <canvas id='oscCanvas'></canvas>
+      <div class='controls' style='margin-top: 16px;'>
+        <div class='slider-group'>
+          <label for='filterSlider'>Filter Cutoff: <span id='filterVal'>1200</span> Hz</label>
+          <input type='range' id='filterSlider' min='200' max='5000' value='1200'>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function createSequencerState(steps, rows) {
+      const grid = [];
+      for (let r = 0; r < rows; r++) {
+        const row = [];
+        for (let c = 0; c < steps; c++) {
+          row.push((r + c) % 3 === 0 ? true : false);
+        }
+        grid.push(row);
+      }
+      return { steps: steps, rows: rows, grid: grid };
+    }
+
+    function toggleStep(state, row, col) {
+      const newGrid = state.grid.map(function(rArr, rIdx) {
+        return rArr.map(function(val, cIdx) {
+          return (rIdx === row && cIdx === col) ? !val : val;
+        });
+      });
+      return Object.assign({}, state, { grid: newGrid });
+    }
+
+    function calculateStepFrequency(row, col) {
+      const baseFrequencies = [130.81, 164.81, 196.00, 246.94];
+      const base = baseFrequencies[row % baseFrequencies.length];
+      const semitoneOffset = col * 0.5;
+      return Number((base * Math.pow(2, semitoneOffset / 12)).toFixed(2));
+    }
+
+    var seqState = createSequencerState(8, 4);
+    var audioCtx = null;
+    var analyser = null;
+    var isPlaying = false;
+    var timerId = null;
+    var currentStepIndex = 0;
+
+    var matrixContainer = document.getElementById('matrixContainer');
+    var playBtn = document.getElementById('playBtn');
+    var tempoSlider = document.getElementById('tempoSlider');
+    var tempoVal = document.getElementById('tempoVal');
+    var filterSlider = document.getElementById('filterSlider');
+    var filterVal = document.getElementById('filterVal');
+    var oscCanvas = document.getElementById('oscCanvas');
+    var canvasCtx = oscCanvas.getContext('2d');
+
+    function renderGrid() {
+      matrixContainer.innerHTML = '';
+      for (let r = 0; r < seqState.rows; r++) {
+        var rowDiv = document.createElement('div');
+        rowDiv.className = 'sequencer-grid';
+        for (let c = 0; c < seqState.steps; c++) {
+          var btn = document.createElement('button');
+          btn.className = 'step-btn';
+          if (seqState.grid[r][c]) btn.classList.add('active');
+          if (c === currentStepIndex && isPlaying) btn.classList.add('current');
+          btn.dataset.row = r;
+          btn.dataset.col = c;
+          btn.addEventListener('click', (function(rCoord, cCoord) {
+            return function() {
+              seqState = toggleStep(seqState, rCoord, cCoord);
+              renderGrid();
+            };
+          })(r, c));
+          rowDiv.appendChild(btn);
+        }
+        matrixContainer.appendChild(rowDiv);
+      }
+    }
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+      }
+    }
+
+    function playStepAudio(col) {
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      var filterCutoff = parseFloat(filterSlider.value);
+      var now = audioCtx.currentTime;
+
+      for (let r = 0; r < seqState.rows; r++) {
+        if (seqState.grid[r][col]) {
+          var freq = calculateStepFrequency(r, col);
+          
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          var filter = audioCtx.createBiquadFilter();
+
+          osc.type = r % 2 === 0 ? 'sawtooth' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(filterCutoff, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.15, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(analyser);
+          analyser.connect(audioCtx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.3);
+        }
+      }
+    }
+
+    function stepTick() {
+      playStepAudio(currentStepIndex);
+      renderGrid();
+      currentStepIndex = (currentStepIndex + 1) % seqState.steps;
+      
+      var bpm = parseInt(tempoSlider.value);
+      var interval = (60 / bpm) / 2 * 1000;
+      if (isPlaying) {
+        timerId = setTimeout(stepTick, interval);
+      }
+    }
+
+    playBtn.addEventListener('click', function() {
+      initAudio();
+      isPlaying = !isPlaying;
+      if (isPlaying) {
+        playBtn.textContent = 'Halt Wave';
+        playBtn.style.background = 'var(--vermilion)';
+        stepTick();
+      } else {
+        playBtn.textContent = 'Initialize Wave';
+        playBtn.style.background = 'var(--ink-black)';
+        clearTimeout(timerId);
+        renderGrid();
+      }
+    });
+
+    tempoSlider.addEventListener('input', function() {
+      tempoVal.textContent = tempoSlider.value;
+    });
+
+    filterSlider.addEventListener('input', function() {
+      filterVal.textContent = filterSlider.value;
+    });
+
+    function drawVisualizer() {
+      requestAnimationFrame(drawVisualizer);
+      if (!analyser) {
+        canvasCtx.fillStyle = '#111111';
+        canvasCtx.fillRect(0, 0, oscCanvas.width, oscCanvas.height);
+        canvasCtx.fillStyle = '#e63946';
+        canvasCtx.font = '14px monospace';
+        canvasCtx.fillText('WAVE OSCILLOSCOPE STANDBY...', 20, 30);
+        return;
+      }
+
+      oscCanvas.width = oscCanvas.clientWidth;
+      oscCanvas.height = oscCanvas.clientHeight;
+
+      var bufferLength = analyser.frequencyBinCount;
+      var dataArray = new Uint8Array(bufferLength);
+      analyser.getByteTimeDomainData(dataArray);
+
+      canvasCtx.fillStyle = '#111111';
+      canvasCtx.fillRect(0, 0, oscCanvas.width, oscCanvas.height);
+
+      canvasCtx.lineWidth = 2;
+      canvasCtx.strokeStyle = '#e63946';
+      canvasCtx.beginPath();
+
+      var sliceWidth = oscCanvas.width / bufferLength;
+      var x = 0;
+
+      for (let i = 0; i < bufferLength; i++) {
+        var v = dataArray[i] / 128.0;
+        var y = v * (oscCanvas.height / 2);
+
+        if (i === 0) {
+          canvasCtx.moveTo(x, y);
+        } else {
+          canvasCtx.lineTo(x, y);
+        }
+
+        x += sliceWidth;
+      }
+
+      canvasCtx.lineTo(oscCanvas.width, oscCanvas.height / 2);
+      canvasCtx.stroke();
+    }
+
+    renderGrid();
+    drawVisualizer();
+  </script>
+</body>
+</html>
