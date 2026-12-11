@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crystal Geode Resonance Array</title>
+<style>
+body {
+  background-color: #1a1c23;
+  color: #e2e8f0;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+}
+h1 {
+  color: #38bdf8;
+  font-size: 1.6rem;
+  margin-bottom: 2px;
+  text-align: center;
+  letter-spacing: 1px;
+}
+.subtitle {
+  font-size: 0.8rem;
+  color: #fb7185;
+  margin-bottom: 15px;
+  text-align: center;
+}
+.plate-frame {
+  border: 4px double #38bdf8;
+  padding: 20px;
+  background: #0f172a;
+  box-shadow: 0 4px 15px rgba(56, 189, 248, 0.15);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 620px;
+  width: 100%;
+}
+canvas {
+  background: #020617;
+  border: 2px solid #38bdf8;
+  border-radius: 4px;
+  box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.2);
+  cursor: crosshair;
+  touch-action: none;
+  margin-bottom: 15px;
+}
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+button {
+  background: #0284c7;
+  color: #ffffff;
+  border: 1px solid #38bdf8;
+  padding: 8px 16px;
+  font-family: monospace;
+  cursor: pointer;
+  border-radius: 3px;
+  font-size: 0.9rem;
+}
+button:hover {
+  background: #fb7185;
+}
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+input[type="range"] {
+  accent-color: #fb7185;
+}
+.notes {
+  margin-top: 15px;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-align: center;
+  max-width: 500px;
+  line-height: 1.4;
+}
+</style>
+</head>
+<body>
+<div class="plate-frame">
+  <h1>Crystal Geode Resonance Array</h1>
+  <div class="subtitle">Mineral Specimen No. 4096 — Harmonic Acoustic Matrix</div>
+  
+  <canvas id="geodeCanvas" width="560" height="280"></canvas>
+  
+  <div class="controls">
+    <button id="initBtn">Initialize Audio Field</button>
+    <div class="slider-group">
+      <label for="resonanceSlider">Cutoff Filter: <span id="resVal">1500</span> Hz</label>
+      <input type="range" id="resonanceSlider" min="200" max="4000" value="1500">
+    </div>
+    <div class="slider-group">
+      <label for="decaySlider">Decay Time: <span id="decayVal">1.0</span>s</label>
+      <input type="range" id="decaySlider" min="0.1" max="2.0" step="0.1" value="1.0">
+    </div>
+  </div>
+  
+  <div class="notes">
+    Click crystalline nodes on the grid to excite harmonic frequencies. The oscilloscope captures real-time spectral waveforms in phosphor blue.
+  </div>
+</div>
+
+<script>
+let audioCtx = null;
+let analyser = null;
+let filterNode = null;
+let isPlaying = false;
+
+const canvas = document.getElementById('geodeCanvas');
+const ctx = canvas.getContext('2d');
+const initBtn = document.getElementById('initBtn');
+const resonanceSlider = document.getElementById('resonanceSlider');
+const decaySlider = document.getElementById('decaySlider');
+const resVal = document.getElementById('resVal');
+const decayVal = document.getElementById('decayVal');
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 512;
+  
+  filterNode = audioCtx.createBiquadFilter();
+  filterNode.type = 'lowpass';
+  filterNode.frequency.setValueAtTime(parseFloat(resonanceSlider.value), audioCtx.currentTime);
+  filterNode.Q.setValueAtTime(5.0, audioCtx.currentTime);
+  
+  filterNode.connect(analyser);
+  analyser.connect(audioCtx.destination);
+  isPlaying = true;
+  initBtn.textContent = 'Audio Active';
+  initBtn.style.background = '#fb7185';
+}
+
+initBtn.addEventListener('click', initAudio);
+
+resonanceSlider.addEventListener('input', (e) => {
+  const val = e.target.value;
+  resVal.textContent = val;
+  if (filterNode && audioCtx) {
+    filterNode.frequency.setValueAtTime(parseFloat(val), audioCtx.currentTime);
+  }
+});
+
+decaySlider.addEventListener('input', (e) => {
+  decayVal.textContent = e.target.value;
+});
+
+function playCrystalTone(freq) {
+  if (!audioCtx || !isPlaying) return;
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const decay = parseFloat(decaySlider.value);
+  
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  
+  const now = audioCtx.currentTime;
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(0.35, now + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+  
+  osc.connect(gain);
+  gain.connect(filterNode);
+  
+  osc.start(now);
+  osc.stop(now + decay);
+}
+
+canvas.addEventListener('click', (e) => {
+  if (!audioCtx) initAudio();
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  
+  const col = Math.floor(x / 70);
+  const row = Math.floor(y / 70);
+  const baseFreq = 110.0;
+  const semitones = (row * 4 + col * 3) % 24;
+  const freq = baseFreq * Math.pow(2, semitones / 12);
+  
+  playCrystalTone(freq);
+});
+
+function draw() {
+  requestAnimationFrame(draw);
+  
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 70) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 70) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+  
+  for (let gx = 35; gx < canvas.width; gx += 70) {
+    for (let gy = 35; gy < canvas.height; gy += 70) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(gx - 3, gy - 3, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  
+  if (analyser) {
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    analyser.getByteTimeDomainData(dataArray);
+    
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.beginPath();
+    
+    const sliceWidth = canvas.width / bufferLength;
+    let x = 0;
+    
+    for (let i = 0; i < bufferLength; i++) {
+      const v = dataArray[i] / 128.0;
+      const y = (v * canvas.height / 2);
+      
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+      x += sliceWidth;
+    }
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px monospace';
+    ctx.fillText('Click "Initialize Audio Field" to view oscilloscope', 80, 140);
+  }
+}
+
+draw();
+</script>
+</body>
+</html>
