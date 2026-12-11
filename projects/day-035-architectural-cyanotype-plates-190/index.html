@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Architectural Cyanotype</title>
+<style>
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #0b2545;
+  color: #f0f7ff;
+  font-family: 'Courier New', Courier, monospace;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+header {
+  padding: 12px 24px;
+  background: #081c33;
+  border-bottom: 1px solid #133863;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #93c5fd;
+}
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+button {
+  background: #0b2545;
+  color: #93c5fd;
+  border: 1px solid #93c5fd;
+  padding: 6px 14px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+  transition: all 0.2s;
+}
+button:hover {
+  background: #93c5fd;
+  color: #0b2545;
+}
+#canvas-container {
+  flex: 1;
+  position: relative;
+  cursor: crosshair;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+footer {
+  padding: 8px 24px;
+  background: #081c33;
+  border-top: 1px solid #133863;
+  font-size: 0.75rem;
+  color: #93c5fd;
+  letter-spacing: 1px;
+  display: flex;
+  justify-content: space-between;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Architectural Cyanotype &mdash; Plate 1906</h1>
+  <div class='controls'>
+    <span id='node-count'>Nodes: 0</span>
+    <button id='clear-btn'>Clear Ledger</button>
+  </div>
+</header>
+<div id='canvas-container'>
+  <canvas id='blueprintCanvas'></canvas>
+</div>
+<footer>
+  <span>Click &amp; drag on canvas to project structural anchor points</span>
+  <span>Day 35 Workbench</span>
+</footer>
+<script>
+function createBlueprintState() {
+  return {
+    nodes: []
+  };
+}
+
+function addNode(state, x, y) {
+  return {
+    ...state,
+    nodes: [...state.nodes, { x, y, id: state.nodes.length + 1 }]
+  };
+}
+
+function calculateProjectionLines(nodes, width, height) {
+  const lines = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    lines.push({ x1: 0, y1: n.y, x2: width, y2: n.y });
+    lines.push({ x1: n.x, y1: 0, x2: n.x, y2: height });
+    
+    for (let j = i + 1; j < nodes.length; j++) {
+      const m = nodes[j];
+      lines.push({ x1: n.x, y1: n.y, x2: m.x, y2: m.y });
+    }
+  }
+  return lines;
+}
+
+const canvas = document.getElementById('blueprintCanvas');
+const ctx = canvas.getContext('2d');
+const nodeCountEl = document.getElementById('node-count');
+const clearBtn = document.getElementById('clear-btn');
+
+let state = createBlueprintState();
+
+function resize() {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let isDrawing = false;
+
+canvas.addEventListener('pointerdown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  state = addNode(state, x, y);
+  isDrawing = true;
+  nodeCountEl.textContent = 'Nodes: ' + state.nodes.length;
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDrawing) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const lastNode = state.nodes[state.nodes.length - 1];
+  if (lastNode) {
+    const dist = Math.hypot(x - lastNode.x, y - lastNode.y);
+    if (dist > 40) {
+      state = addNode(state, x, y);
+      nodeCountEl.textContent = 'Nodes: ' + state.nodes.length;
+    }
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  isDrawing = false;
+});
+
+clearBtn.addEventListener('click', () => {
+  state = createBlueprintState();
+  nodeCountEl.textContent = 'Nodes: 0';
+});
+
+function animate() {
+  ctx.fillStyle = '#0b2545';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = '#133863';
+  ctx.lineWidth = 1;
+  const gridSize = 40;
+  for (let x = 0; x < canvas.width; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+
+  const lines = calculateProjectionLines(state.nodes, canvas.width, canvas.height);
+
+  ctx.strokeStyle = 'rgba(147, 197, 253, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  for (const line of lines) {
+    ctx.beginPath();
+    ctx.moveTo(line.x1, line.y1);
+    ctx.lineTo(line.x2, line.y2);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  for (let i = 0; i < state.nodes.length; i++) {
+    const node = state.nodes[i];
+    
+    ctx.fillStyle = '#f0f7ff';
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(240, 247, 255, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(node.x - 12, node.y);
+    ctx.lineTo(node.x + 12, node.y);
+    ctx.moveTo(node.x, node.y - 12);
+    ctx.lineTo(node.x, node.y + 12);
+    ctx.stroke();
+
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = '10px Courier New';
+    ctx.fillText('PT-' + (i + 1) + ' [' + Math.round(node.x) + ',' + Math.round(node.y) + ']', node.x + 10, node.y - 10);
+
+    if (i > 0) {
+      const prev = state.nodes[i - 1];
+      ctx.strokeStyle = '#f0f7ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(node.x, node.y);
+      ctx.stroke();
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
