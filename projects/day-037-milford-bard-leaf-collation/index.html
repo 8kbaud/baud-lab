@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Milford Bard Leaf Collation</title>
+<style>
+  body {
+    margin: 0;
+    background-color: #1c1613;
+    color: #f3ead8;
+    font-family: 'Courier New', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  .workbench {
+    border: 6px solid #d4a34a;
+    background: #271f1a;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 40px rgba(0,0,0,0.6);
+    padding: 16px;
+    border-radius: 4px;
+    text-align: center;
+    max-width: 600px;
+    width: 100%;
+  }
+  h1 {
+    margin: 0 0 8px 0;
+    font-size: 20px;
+    color: #d4a34a;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .subtitle {
+    font-size: 11px;
+    color: #a89f91;
+    margin-bottom: 12px;
+  }
+  canvas {
+    background: #15100d;
+    border: 2px solid #5a4531;
+    display: block;
+    margin: 0 auto 12px auto;
+    cursor: pointer;
+  }
+  .hud {
+    display: flex;
+    justify-content: space-around;
+    font-size: 14px;
+    color: #d4a34a;
+    margin-bottom: 12px;
+    font-weight: bold;
+  }
+  .btn {
+    background: #d4a34a;
+    color: #1c1613;
+    border: none;
+    padding: 8px 16px;
+    font-weight: bold;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-radius: 2px;
+  }
+  .btn:hover {
+    background: #e2b763;
+  }
+</style>
+</head>
+<body>
+<div class='workbench'>
+  <h1>Milford Bard Leaf Collation</h1>
+  <div class='subtitle'>Day 37 Artisanal Bindery &bull; 1846 John Murphy Edition</div>
+  <div class='hud'>
+    <div id='scoreDisplay'>SCORE: 0</div>
+    <div id='targetDisplay'>TARGET: PAGE 1</div>
+    <div id='streakDisplay'>STREAK: 0</div>
+  </div>
+  <canvas id='gameCanvas' width='520' height='360'></canvas>
+  <div>
+    <button id='restartBtn' class='btn'>Rebind Signature</button>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreDisplay = document.getElementById('scoreDisplay');
+  const targetDisplay = document.getElementById('targetDisplay');
+  const streakDisplay = document.getElementById('streakDisplay');
+  const restartBtn = document.getElementById('restartBtn');
+
+  let score = 0;
+  let streak = 0;
+  let expectedPage = 1;
+  let isGameOver = false;
+
+  const tray = {
+    x: 210,
+    y: 310,
+    width: 100,
+    height: 18,
+    speed: 8
+  };
+
+  let folios = [];
+  let particles = [];
+  let keys = { left: false, right: false };
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+  });
+
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    tray.x = mouseX - tray.width / 2;
+    if (tray.x < 0) tray.x = 0;
+    if (tray.x > canvas.width - tray.width) tray.x = canvas.width - tray.width;
+  });
+
+  function spawnFolio() {
+    if (isGameOver) return;
+    const isInk = Math.random() < 0.25;
+    const pageNum = isInk ? 0 : Math.floor(Math.random() * 8) + 1;
+    folios.push({
+      x: Math.random() * (canvas.width - 36),
+      y: -40,
+      width: 36,
+      height: 44,
+      speed: 2 + Math.random() * 2.2,
+      pageNum: pageNum,
+      isInk: isInk
+    });
+  }
+
+  function addParticles(x, y, color) {
+    for (let i = 0; i < 8; i++) {
+      particles.push({
+        x: x,
+        y: y,
+        vx: (Math.random() - 0.5) * 4,
+        vy: (Math.random() - 0.5) * 4,
+        life: 30,
+        color: color
+      });
+    }
+  }
+
+  function resetGame() {
+    score = 0;
+    streak = 0;
+    expectedPage = 1;
+    isGameOver = false;
+    folios = [];
+    particles = [];
+    updateHUD();
+  }
+
+  function updateHUD() {
+    scoreDisplay.innerText = 'SCORE: ' + score;
+    targetDisplay.innerText = 'TARGET: PAGE ' + expectedPage;
+    streakDisplay.innerText = 'STREAK: ' + streak;
+  }
+
+  restartBtn.addEventListener('click', resetGame);
+
+  let spawnTimer = 0;
+
+  function update() {
+    if (isGameOver) return;
+
+    if (keys.left) {
+      tray.x -= tray.speed;
+      if (tray.x < 0) tray.x = 0;
+    }
+    if (keys.right) {
+      tray.x += tray.speed;
+      if (tray.x > canvas.width - tray.width) tray.x = canvas.width - tray.width;
+    }
+
+    spawnTimer++;
+    if (spawnTimer > 55) {
+      spawnFolio();
+      spawnTimer = 0;
+    }
+
+    for (let i = folios.length - 1; i >= 0; i--) {
+      let f = folios[i];
+      f.y += f.speed;
+
+      if (
+        f.y + f.height >= tray.y &&
+        f.y <= tray.y + tray.height &&
+        f.x + f.width >= tray.x &&
+        f.x <= tray.x + tray.width
+      ) {
+        if (f.isInk) {
+          streak = 0;
+          score = Math.max(0, score - 30);
+          addParticles(f.x + f.width/2, tray.y, '#15100d');
+        } else if (f.pageNum === expectedPage) {
+          streak++;
+          score += 100 + streak * 10;
+          expectedPage = expectedPage >= 8 ? 1 : expectedPage + 1;
+          addParticles(f.x + f.width/2, tray.y, '#d4a34a');
+        } else {
+          streak = 0;
+          score = Math.max(0, score - 20);
+          addParticles(f.x + f.width/2, tray.y, '#a89f91');
+        }
+        folios.splice(i, 1);
+        updateHUD();
+        continue;
+      }
+
+      if (f.y > canvas.height) {
+        if (!f.isInk && f.pageNum === expectedPage) {
+          streak = 0;
+        }
+        folios.splice(i, 1);
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      let p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life--;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#15100d';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = '#271f1a';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#d4a34a';
+    ctx.fillRect(tray.x, tray.y, tray.width, tray.height);
+    ctx.fillStyle = '#271f1a';
+    ctx.fillRect(tray.x + 4, tray.y + 4, tray.width - 8, tray.height - 8);
+
+    for (let f of folios) {
+      ctx.fillStyle = f.isInk ? '#3a2e25' : '#f3ead8';
+      ctx.fillRect(f.x, f.y, f.width, f.height);
+      ctx.strokeStyle = '#d4a34a';
+      ctx.strokeRect(f.x, f.y, f.width, f.height);
+
+      if (!f.isInk) {
+        ctx.fillStyle = '#1c1613';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText('p.' + f.pageNum, f.x + 4, f.y + 27);
+      } else {
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(f.x + f.width/2, f.y + f.height/2, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    for (let p of particles) {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, 3, 3);
+    }
+
+    if (isGameOver) {
+      ctx.fillStyle = 'rgba(28, 22, 19, 0.85)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#d4a34a';
+      ctx.font = 'bold 20px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('BINDERY COMPLETE', canvas.width/2, canvas.height/2 - 10);
+      ctx.font = '12px monospace';
+      ctx.fillStyle = '#f3ead8';
+      ctx.fillText('Press Rebind Signature to restart', canvas.width/2, canvas.height/2 + 20);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  updateHUD();
+  loop();
+</script>
+</body>
+</html>
