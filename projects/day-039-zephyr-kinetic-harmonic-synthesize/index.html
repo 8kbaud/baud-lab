@@ -1,0 +1,150 @@
+<DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Zephyr Kinetic Harmonic Synthesizer</title>
+<style>
+body { background: #0f172a; color: #e2e8f0; font-family: monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+header { text-align: center; margin-bottom: 20px; }
+h1 { font-size: 1.5rem; margin: 0 0 5px 0; letter-spacing: 2px; color: #38bdf8; }
+p { margin: 0; font-size: 0.85rem; color: #94a3b8; }
+.container { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 600px; }
+.panel { background: rgba(30, 41, 59, 0.7); border: 1px solid #38bdf8; padding: 15px; box-shadow: 0 0 15px rgba(56, 189, 248, 0.15); }
+canvas { width: 100%; height: 200px; background: #020617; border: 1px solid #38bdf8; display: block; }
+.controls { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; font-size: 0.8rem; }
+button { background: #0f172a; color: #38bdf8; border: 1px solid #38bdf8; padding: 10px 20px; cursor: pointer; font-family: monospace; font-weight: bold; }
+button:hover { background: #38bdf8; color: #0f172a; }
+input[type='range'] { accent-color: #38bdf8; width: 100%; }
+.slider-group { margin-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+<h1>ZEPHYR KINETIC HARMONIC SYNTHESIZER</h1>
+<p>Interactive Wind Tunnel Audio & Particle Resonance Sculpture</p>
+</header>
+<div class='container'>
+<div class='panel'>
+<p style='margin-bottom:8px;'>WIND PARTICLE OSCILLATION FIELD</p>
+<canvas id='kineticCanvas'></canvas>
+</div>
+<div class='panel'>
+<div style='display:flex; justify-content:space-between; align-items:center;'>
+<span>KINETIC GENERATOR</span>
+<button id='igniteBtn'>IGNITE ZEPHYR</button>
+</div>
+<div class='slider-group'>
+<div>WIND VELOCITY: <span id='windVal'>5.0</span></div>
+<input type='range' id='windRange' min='1' max='15' step='0.5' value='5'>
+</div>
+<div class='slider-group'>
+<div>HARMONIC BASE FREQ: <span id='freqVal'>110</span> Hz</div>
+<input type='range' id='freqRange' min='55' max='440' step='5' value='110'>
+</div>
+</div>
+</div>
+<script>
+let audioCtx = null;
+let osc = null;
+let gainNode = null;
+let isRunning = false;
+let windSpeed = 5.0;
+let baseFreq = 110;
+
+const canvas = document.getElementById('kineticCanvas');
+const ctx = canvas.getContext('2d');
+const particles = [];
+
+for (let i = 0; i < 50; i++) {
+  particles.push({
+    x: Math.random() * 600,
+    y: Math.random() * 200,
+    size: Math.random() * 3 + 1,
+    speed: Math.random() * 2 + 1
+  });
+}
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    osc = audioCtx.createOscillator();
+    gainNode = audioCtx.createGain();
+    
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+    gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+    
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    osc.start();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function toggleZephyr() {
+  initAudio();
+  if (isRunning) {
+    gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+    isRunning = false;
+    document.getElementById('igniteBtn').innerText = 'IGNITE ZEPHYR';
+  } else {
+    gainNode.gain.setTargetAtTime(0.2, audioCtx.currentTime, 0.05);
+    isRunning = true;
+    document.getElementById('igniteBtn').innerText = 'CALM ZEPHYR';
+  }
+}
+
+document.getElementById('igniteBtn').addEventListener('click', toggleZephyr);
+
+document.getElementById('windRange').addEventListener('input', (e) => {
+  windSpeed = parseFloat(e.target.value);
+  document.getElementById('windVal').innerText = windSpeed;
+});
+
+document.getElementById('freqRange').addEventListener('input', (e) => {
+  baseFreq = parseInt(e.target.value, 10);
+  document.getElementById('freqVal').innerText = baseFreq;
+  if (osc && audioCtx) {
+    osc.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.05);
+  }
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < canvas.height; i += 20) {
+    ctx.moveTo(0, i);
+    ctx.lineTo(canvas.width, i);
+  }
+  ctx.stroke();
+
+  particles.forEach(p => {
+    p.x += p.speed * (windSpeed * 0.3);
+    if (p.x > canvas.width) p.x = 0;
+    
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y + Math.sin(p.x * 0.05) * 10, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+window.addEventListener('resize', () => {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = 200;
+});
+
+canvas.width = canvas.parentElement.clientWidth;
+canvas.height = 200;
+animate();
+</script>
+</body>
+</html>
