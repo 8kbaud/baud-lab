@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Astrometric Sextant Star-Sight Fixer</title>
+<style>
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #050b14;
+  color: #c0d8ff;
+  font-family: monospace;
+  overflow-x: hidden;
+}
+header {
+  padding: 12px 24px;
+  border-bottom: 1px solid rgba(100, 180, 255, 0.3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(5, 11, 20, 0.95);
+}
+header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.1em;
+  color: #e0f0ff;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+.canvas-wrap {
+  position: relative;
+  border: 1px solid #64b4ff;
+  box-shadow: 0 0 25px rgba(50, 120, 220, 0.4);
+  background: #081222;
+  cursor: crosshair;
+}
+canvas {
+  display: block;
+}
+.controls {
+  margin-top: 15px;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+button {
+  background: transparent;
+  color: #e0f0ff;
+  border: 1px solid #64b4ff;
+  padding: 6px 14px;
+  cursor: pointer;
+  font-family: monospace;
+  letter-spacing: 0.05em;
+}
+button:hover {
+  background: rgba(100, 180, 255, 0.2);
+}
+.readout {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: #64b4ff;
+  letter-spacing: 0.05em;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>ASTROLABE // SEXTANT SIGHT FIXER</h1>
+  <div style='font-size:0.8rem; color:#64b4ff;'>EPOCH: J2000.0</div>
+</header>
+<div class='container'>
+  <div class='canvas-wrap'>
+    <canvas id='plotter' width='720' height='480'></canvas>
+  </div>
+  <div class='controls'>
+    <button id='resetBtn'>RESET STARS</button>
+    <button id='modeBtn'>MODE: SIGHT FIX</button>
+    <span id='nodeCount'>STARS: 3</span>
+  </div>
+  <div class='readout' id='readoutText'>Drag reference stars to align celestial altitude arcs.</div>
+</div>
+<script>
+function computeDistance(p1, p2) {
+  var dx = p1.x - p2.x;
+  var dy = p1.y - p2.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function normalizeVector(v) {
+  var len = Math.sqrt(v.x * v.x + v.y * v.y);
+  if (len === 0) return { x: 0, y: 0 };
+  return { x: v.x / len, y: v.y / len };
+}
+
+function calculateIntersection(p1, p2, p3) {
+  var D = 2 * (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y));
+  if (Math.abs(D) < 1e-5) return null;
+  var ux = ((p1.x * p1.x + p1.y * p1.y) * (p2.y - p3.y) + (p2.x * p2.x + p2.y * p2.y) * (p3.y - p1.y) + (p3.x * p3.x + p3.y * p3.y) * (p1.y - p2.y)) / D;
+  var uy = ((p1.x * p1.x + p1.y * p1.y) * (p3.x - p2.x) + (p2.x * p2.x + p2.y * p2.y) * (p1.x - p3.x) + (p3.x * p3.x + p3.y * p3.y) * (p2.x - p1.x)) / D;
+  return { x: ux, y: uy };
+}
+
+function validateStarNetwork(nodes) {
+  return nodes && nodes.length >= 3;
+}
+
+var canvas = document.getElementById('plotter');
+var ctx = canvas.getContext('2d');
+var resetBtn = document.getElementById('resetBtn');
+var modeBtn = document.getElementById('modeBtn');
+var nodeCountEl = document.getElementById('nodeCount');
+var readoutText = document.getElementById('readoutText');
+
+var stars = [
+  { x: 160, y: 340, id: 'Polaris' },
+  { x: 560, y: 360, id: 'Sirius' },
+  { x: 360, y: 130, id: 'Vega' }
+];
+
+var selectedStar = null;
+var mode = 'sight';
+
+function drawCelestialGrid() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = 'rgba(100, 180, 255, 0.1)';
+  ctx.lineWidth = 1;
+
+  var step = 40;
+  for (var x = 0; x < canvas.width; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  for (var y = 0; y < canvas.height; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#64b4ff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+}
+
+function render() {
+  drawCelestialGrid();
+
+  ctx.strokeStyle = 'rgba(200, 230, 255, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  
+  for (var i = 0; i < stars.length; i++) {
+    for (var j = i + 1; j < stars.length; j++) {
+      ctx.beginPath();
+      ctx.moveTo(stars[i].x, stars[i].y);
+      ctx.lineTo(stars[j].x, stars[j].y);
+      ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+
+  if (validateStarNetwork(stars)) {
+    var fix = calculateIntersection(stars[0], stars[1], stars[2]);
+    if (fix) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(fix.x, fix.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#64b4ff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(fix.x, fix.y, 16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      readoutText.textContent = 'ESTIMATED POSITION FIX [X: ' + Math.round(fix.x) + ', Y: ' + Math.round(fix.y) + '] // LOCK ACQUIRED';
+    }
+  } else {
+    readoutText.textContent = 'Position unverified: Minimum 3 celestial reference stars required.';
+  }
+
+  stars.forEach(function(s) {
+    ctx.fillStyle = '#050b14';
+    ctx.strokeStyle = '#e0f0ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e0f0ff';
+    ctx.font = '10px monospace';
+    ctx.fillText(s.id, s.x + 14, s.y + 4);
+  });
+
+  nodeCountEl.textContent = 'STARS: ' + stars.length;
+}
+
+canvas.addEventListener('mousedown', function(e) {
+  var rect = canvas.getBoundingClientRect();
+  var mx = e.clientX - rect.left;
+  var my = e.clientY - rect.top;
+
+  selectedStar = stars.find(function(s) { return computeDistance(s, { x: mx, y: my }) < 15; });
+
+  if (!selectedStar && stars.length < 6) {
+    var names = ['Rigel', 'Betelgeuse', 'Deneb', 'Arcturus'];
+    var newId = names[stars.length - 3] || 'Star';
+    stars.push({ x: mx, y: my, id: newId });
+    render();
+  }
+});
+
+canvas.addEventListener('mousemove', function(e) {
+  if (!selectedStar) return;
+  var rect = canvas.getBoundingClientRect();
+  selectedStar.x = Math.max(25, Math.min(canvas.width - 25, e.clientX - rect.left));
+  selectedStar.y = Math.max(25, Math.min(canvas.height - 25, e.clientY - rect.top));
+  render();
+});
+
+window.addEventListener('mouseup', function() {
+  selectedStar = null;
+});
+
+resetBtn.addEventListener('click', function() {
+  stars = [
+    { x: 160, y: 340, id: 'Polaris' },
+    { x: 560, y: 360, id: 'Sirius' },
+    { x: 360, y: 130, id: 'Vega' }
+  ];
+  render();
+});
+
+modeBtn.addEventListener('click', function() {
+  mode = mode === 'sight' ? 'zenith' : 'sight';
+  modeBtn.textContent = 'MODE: ' + mode.toUpperCase();
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
