@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Neon Alley Pinball Caper</title>
+<style>
+body {
+  background-color: #050508;
+  color: #00ffcc;
+  font-family: 'Courier New', Courier, monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+h1 {
+  color: #ff007f;
+  font-size: 1.5rem;
+  letter-spacing: 2px;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  text-align: center;
+}
+.subtitle {
+  color: #00ffcc;
+  font-size: 0.85rem;
+  margin-bottom: 15px;
+  text-align: center;
+}
+#game-container {
+  position: relative;
+  border: 2px solid #ff007f;
+  box-shadow: 0 0 25px rgba(255, 0, 127, 0.4);
+  background: #0f0c1b;
+}
+canvas {
+  display: block;
+  cursor: crosshair;
+}
+.ui-panel {
+  margin-top: 15px;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  font-size: 0.95rem;
+}
+button {
+  background: #1a0033;
+  color: #00ffcc;
+  border: 1px solid #00ffcc;
+  padding: 8px 16px;
+  font-family: 'Courier New', Courier, monospace;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+button:hover {
+  background: #330066;
+}
+</style>
+</head>
+<body>
+
+<h1>Neon Alley Pinball Caper</h1>
+<div class='subtitle'>Cybernetic Alley &bull; Bounce & Bumper Action</div>
+
+<div id='game-container'>
+  <canvas id='pinballCanvas' width='600' height='500'></canvas>
+</div>
+
+<div class='ui-panel'>
+  <div>Score: <span id='scoreDisplay'>0</span></div>
+  <div>Balls Left: <span id='livesDisplay'>3</span></div>
+  <button id='restartBtn'>Restart Game</button>
+</div>
+
+<script>
+function createGameState(width, height) {
+  return {
+    width,
+    height,
+    score: 0,
+    lives: 3,
+    gameOver: false,
+    won: false,
+    projectiles: [],
+    targets: [
+      { id: 1, x: 180, y: 150, vx: 1.5, vy: 0.8, radius: 18, hit: false },
+      { id: 2, x: 420, y: 180, vx: -1.2, vy: 1.0, radius: 18, hit: false },
+      { id: 3, x: 300, y: 120, vx: 0.8, vy: -1.2, radius: 18, hit: false },
+      { id: 4, x: 150, y: 300, vx: 1.8, vy: -0.5, radius: 18, hit: false },
+      { id: 5, x: 450, y: 320, vx: -1.5, vy: -0.8, radius: 18, hit: false }
+    ]
+  };
+}
+
+function fireProjectile(state, angle, speed) {
+  if (state.gameOver || state.won) return state;
+  const newProj = {
+    x: 300,
+    y: 450,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    radius: 8
+  };
+  return {
+    ...state,
+    projectiles: [...state.projectiles, newProj]
+  };
+}
+
+function updateGameState(state) {
+  if (state.gameOver || state.won) return state;
+
+  const updatedTargets = state.targets.map(t => {
+    if (t.hit) return t;
+    let nx = t.x + t.vx;
+    let ny = t.y + t.vy;
+    let nvx = t.vx;
+    let nvy = t.vy;
+    if (nx < 40 || nx > state.width - 40) nvx *= -1;
+    if (ny < 40 || ny > state.height - 120) nvy *= -1;
+    return { ...t, x: nx, y: ny, vx: nvx, vy: nvy };
+  });
+
+  let updatedProjs = [];
+  let currentScore = state.score;
+  let currentLives = state.lives;
+
+  state.projectiles.forEach(p => {
+    const nx = p.x + p.vx;
+    const ny = p.y + p.vy;
+    if (nx >= 0 && nx <= state.width && ny >= 0 && ny <= state.height) {
+      updatedProjs.push({ ...p, x: nx, y: ny });
+    } else {
+      currentLives -= 1;
+    }
+  });
+
+  let hitOccurred = false;
+  updatedTargets.forEach(t => {
+    if (t.hit) return;
+    updatedProjs = updatedProjs.filter(p => {
+      const dist = Math.hypot(p.x - t.x, p.y - t.y);
+      if (dist < p.radius + t.radius) {
+        t.hit = true;
+        currentScore += 100;
+        hitOccurred = true;
+        return false;
+      }
+      return true;
+    });
+  });
+
+  const allHit = updatedTargets.every(t => t.hit);
+  const won = allHit;
+  const gameOver = currentLives <= 0;
+
+  return {
+    ...state,
+    score: currentScore,
+    lives: currentLives,
+    targets: updatedTargets,
+    projectiles: updatedProjs,
+    won,
+    gameOver
+  };
+}
+
+const canvas = document.getElementById('pinballCanvas');
+const ctx = canvas.getContext('2d');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const livesDisplay = document.getElementById('livesDisplay');
+const restartBtn = document.getElementById('restartBtn');
+
+let state = createGameState(canvas.width, canvas.height);
+let isDragging = false;
+let dragStart = {x: 300, y: 450};
+let dragCurrent = {x: 300, y: 450};
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (state.gameOver || state.won) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  isDragging = true;
+  dragStart = {x, y};
+  dragCurrent = {x, y};
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDragging) return;
+  const rect = canvas.getBoundingClientRect();
+  dragCurrent = {x: e.clientX - rect.left, y: e.clientY - rect.top};
+});
+
+canvas.addEventListener('pointerup', () => {
+  if (!isDragging) return;
+  isDragging = false;
+  const angle = Math.atan2(dragCurrent.y - dragStart.y, dragCurrent.x - dragStart.x);
+  const power = Math.hypot(dragCurrent.x - dragStart.x, dragCurrent.y - dragStart.y) * 0.12;
+  state = fireProjectile(state, angle, Math.min(power, 14));
+});
+
+restartBtn.addEventListener('click', () => {
+  state = createGameState(canvas.width, canvas.height);
+});
+
+function render() {
+  ctx.fillStyle = '#050508';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = '#ff007f';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+
+  state.targets.forEach(t => {
+    ctx.fillStyle = t.hit ? '#1a0033' : '#ff007f';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  state.projectiles.forEach(p => {
+    ctx.fillStyle = '#00ffcc';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  if (isDragging) {
+    ctx.strokeStyle = '#00ffcc';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(dragStart.x, dragStart.y);
+    ctx.lineTo(dragCurrent.x, dragCurrent.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  if (state.gameOver) {
+    ctx.fillStyle = 'rgba(5, 5, 8, 0.9)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ff007f';
+    ctx.font = '24px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('SYSTEM FAILURE', canvas.width / 2, canvas.height / 2);
+  } else if (state.won) {
+    ctx.fillStyle = 'rgba(5, 5, 8, 0.9)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#00ffcc';
+    ctx.font = '24px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('HIGH SCORE ACHIEVED', canvas.width / 2, canvas.height / 2);
+  }
+
+  scoreDisplay.textContent = state.score;
+  livesDisplay.textContent = state.lives;
+}
+
+function loop() {
+  state = updateGameState(state);
+  render();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
