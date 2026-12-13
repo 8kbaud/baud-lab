@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Orrery Gear Train Escapement</title>
+  <style>
+    body {
+      background-color: #121820;
+      color: #d1d5db;
+      font-family: 'Courier New', monospace;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .plate-container {
+      border: 4px double #4b5563;
+      padding: 16px;
+      background: #1a222d;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      max-width: 720px;
+      width: 100%;
+    }
+    header {
+      border-bottom: 2px solid #4b5563;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    h1 {
+      font-size: 1.25rem;
+      margin: 0;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fbbf24;
+    }
+    .subtitle {
+      font-size: 0.85rem;
+      color: #60a5fa;
+    }
+    canvas {
+      background: #0b0f15;
+      border: 1px solid #4b5563;
+      display: block;
+      width: 100%;
+      cursor: crosshair;
+    }
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #2563eb;
+      color: #f9fafb;
+      border: 1px solid #4b5563;
+      padding: 8px 14px;
+      font-family: 'Courier New', monospace;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.amber {
+      background: #d97706;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    .meta-footer {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: #fbbf24;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class='plate-container'>
+    <header>
+      <h1>Orrery Gear Train Escapement</h1>
+      <span class='subtitle'>Clockwork Planetary Linkage Testbed</span>
+    </header>
+    <canvas id='workbench' width='680' height='420'></canvas>
+    <div class='controls'>
+      <button id='btnSolar'>Mode: Solar Epicycle</button>
+      <button id='btnSideral' class='amber'>Mode: Sideral Detent</button>
+      <button id='btnLock'>Lock Gear Train</button>
+      <button id='btnReset'>Reset Orbits</button>
+    </div>
+    <div class='meta-footer'>
+      <span id='stressReadout'>Train Stress: 0.00 Nm</span>
+      <span>Status: Calibrating Escapement</span>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('workbench');
+    const ctx = canvas.getContext('2d');
+    
+    let gears = [
+      { id: 1, originX: 340, originY: 210, x: 340, y: 210, radius: 24, teeth: 32, stress: 0 },
+      { id: 2, originX: 220, originY: 150, x: 220, y: 150, radius: 16, teeth: 20, stress: 0 },
+      { id: 3, originX: 460, originY: 150, x: 460, y: 150, radius: 16, teeth: 20, stress: 0 },
+      { id: 4, originX: 200, originY: 300, x: 200, y: 300, radius: 20, teeth: 24, stress: 0 },
+      { id: 5, originX: 480, originY: 300, x: 480, y: 300, radius: 20, teeth: 24, stress: 0 }
+    ];
+    
+    let modes = [
+      { id: 'solar', name: 'Solar Epicycle', active: true },
+      { id: 'sideral', name: 'Sideral Detent', active: false }
+    ];
+    
+    let draggingGear = null;
+    let torqueConstant = 0.05;
+    let isLocked = false;
+    
+    function getMousePos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: (evt.clientX - rect.left) * scaleX,
+        y: (evt.clientY - rect.top) * scaleY
+      };
+    }
+    
+    canvas.addEventListener('mousedown', (e) => {
+      if (isLocked) return;
+      const pos = getMousePos(e);
+      for (let i = 0; i < gears.length; i++) {
+        const g = gears[i];
+        const dx = g.x - pos.x;
+        const dy = g.y - pos.y;
+        if (Math.sqrt(dx*dx + dy*dy) < g.radius + 4) {
+          draggingGear = g;
+          break;
+        }
+      }
+    });
+    
+    canvas.addEventListener('mousemove', (e) => {
+      if (!draggingGear || isLocked) return;
+      const pos = getMousePos(e);
+      draggingGear.x = pos.x;
+      draggingGear.y = pos.y;
+    });
+    
+    window.addEventListener('mouseup', () => {
+      draggingGear = null;
+    });
+    
+    document.getElementById('btnSolar').addEventListener('click', () => {
+      modes[0].active = !modes[0].active;
+      document.getElementById('btnSolar').style.opacity = modes[0].active ? '1' : '0.4';
+    });
+    
+    document.getElementById('btnSideral').addEventListener('click', () => {
+      modes[1].active = !modes[1].active;
+      document.getElementById('btnSideral').style.opacity = modes[1].active ? '1' : '0.4';
+    });
+    
+    document.getElementById('btnLock').addEventListener('click', () => {
+      isLocked = !isLocked;
+      document.getElementById('btnLock').textContent = isLocked ? 'Unlock Gear Train' : 'Lock Gear Train';
+    });
+    
+    document.getElementById('btnReset').addEventListener('click', () => {
+      gears.forEach(g => {
+        g.x = g.originX;
+        g.y = g.originY;
+        g.stress = 0;
+      });
+      isLocked = false;
+      document.getElementById('btnLock').textContent = 'Lock Gear Train';
+    });
+    
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Coordinate grid lines
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+      
+      let totalStress = 0;
+      gears.forEach(g => {
+        if (g !== draggingGear && !isLocked) {
+          g.x += (g.originX - g.x) * 0.12;
+          g.y += (g.originY - g.y) * 0.12;
+        }
+        const dx = g.x - g.originX;
+        const dy = g.y - g.originY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        g.stress = dist * torqueConstant;
+        totalStress += g.stress;
+      });
+      
+      document.getElementById('stressReadout').textContent = 'Train Stress: ' + totalStress.toFixed(2) + ' Nm';
+      
+      // Draw gear linkage bars
+      ctx.strokeStyle = modes[0].active ? '#2563eb' : '#475569';
+      ctx.lineWidth = modes[0].active ? 2.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(gears[0].x, gears[0].y);
+      gears.forEach(g => {
+        ctx.lineTo(g.x, g.y);
+      });
+      ctx.closePath();
+      ctx.stroke();
+      
+      // Inter-gear mesh linkages
+      ctx.strokeStyle = modes[1].active ? '#d97706' : '#64748b';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < gears.length; i++) {
+        for (let j = i + 1; j < gears.length; j++) {
+          const d = Math.hypot(gears[i].x - gears[j].x, gears[i].y - gears[j].y);
+          if (d < 180) {
+            ctx.beginPath();
+            ctx.moveTo(gears[i].x, gears[i].y);
+            ctx.lineTo(gears[j].x, gears[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      
+      // Draw gears
+      gears.forEach(g => {
+        ctx.fillStyle = g === draggingGear ? '#d97706' : '#334155';
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        ctx.fillStyle = '#f9fafb';
+        ctx.font = '10px Courier New';
+        ctx.fillText('Gear T' + g.teeth, g.x + g.radius + 6, g.y + 4);
+      });
+      
+      requestAnimationFrame(loop);
+    }
+    
+    loop();
+  </script>
+</body>
+</html>
