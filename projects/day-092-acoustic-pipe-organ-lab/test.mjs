@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { calculatePipeFrequency, calculateWindchestPressure, updateAirflowVelocity } from './app.mjs';
+const fOpen = calculatePipeFrequency(1.0, true, 20);
+assert(fOpen > 170 && fOpen < 175, 'Open pipe 1m frequency should be around 171.5 Hz');
+const fClosed = calculatePipeFrequency(1.0, false, 20);
+assert(fClosed > 85 && fClosed < 88, 'Closed pipe 1m frequency should be around 85.7 Hz');
+const fZero = calculatePipeFrequency(0, true, 20);
+assert.equal(fZero, 0, 'Zero length pipe returns 0');
+const pressure = calculateWindchestPressure(100, 0.5);
+assert(pressure > 30 && pressure < 40, 'Windchest pressure calculation correct');
+const vel = updateAirflowVelocity(10, 20, 0.5);
+assert.equal(vel, 15, 'Airflow velocity damping calculation correct');
+console.log('PASS: Acoustic Pipe Organ Lab tests passed successfully');
