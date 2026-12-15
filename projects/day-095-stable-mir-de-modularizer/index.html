@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stable MIR De-Modularizer</title>
+<style>
+  body {
+    background-color: #1c1613;
+    color: #f3ead8;
+    font-family: monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+  }
+  #workbench {
+    background: #28201b;
+    border: 4px solid #d4a34a;
+    padding: 16px;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+    text-align: center;
+  }
+  canvas {
+    background: #130f0d;
+    border: 2px solid #d4a34a;
+    cursor: pointer;
+  }
+  .controls {
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  button {
+    background: #d4a34a;
+    color: #1c1613;
+    border: none;
+    padding: 8px 16px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  button:hover {
+    background: #f3ead8;
+  }
+</style>
+</head>
+<body>
+<div id="workbench">
+  <h2>STABLE MIR DE-MODULARIZER</h2>
+  <p style="font-size: 12px; color: #d4a34a; margin: 4px 0 10px 0;">Analog Walnut & Brushed Brass Workbench</p>
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+  <div class="controls">
+    <span id="statusText">Score: 0 | Misses: 0/5</span>
+    <button id="restartBtn">RESTART</button>
+  </div>
+</div>
+
+<script>
+  function updateGame(state, input) {
+    if (state.gameOver || state.won) return state;
+    let nextScore = state.score;
+    let nextMisses = state.misses;
+    let nextPlayerX = Math.max(40, Math.min(360, state.playerX + (input.dx || 0)));
+    let nextMonoliths = [];
+    for (let m of state.monoliths) {
+      let ny = m.y + m.speed;
+      let caught = ny >= 340 && ny <= 380 && Math.abs(m.x - nextPlayerX) < 45;
+      if (caught) {
+        nextScore += 10;
+      } else if (ny > 400) {
+        nextMisses += 1;
+      } else {
+        nextMonoliths.push({ x: m.x, y: ny, speed: m.speed, type: m.type });
+      }
+    }
+    let won = nextScore >= 100;
+    let gameOver = nextMisses >= 5;
+    return {
+      ...state,
+      score: nextScore,
+      misses: nextMisses,
+      playerX: nextPlayerX,
+      monoliths: nextMonoliths,
+      won,
+      gameOver
+    };
+  }
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const statusText = document.getElementById('statusText');
+  const restartBtn = document.getElementById('restartBtn');
+
+  let state = {
+    score: 0,
+    misses: 0,
+    playerX: 200,
+    monoliths: [],
+    gameOver: false,
+    won: false
+  };
+
+  let inputDx = 0;
+
+  window.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowLeft') inputDx = -12;
+    if (e.key === 'ArrowRight') inputDx = 12;
+  });
+
+  window.addEventListener('keyup', function(e) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') inputDx = 0;
+  });
+
+  canvas.addEventListener('mousemove', function(e) {
+    const rect = canvas.getBoundingClientRect();
+    state.playerX = e.clientX - rect.left;
+  });
+
+  canvas.addEventListener('touchmove', function(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches.length > 0) {
+      state.playerX = e.touches[0].clientX - rect.left;
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  restartBtn.addEventListener('click', function() {
+    state = {
+      score: 0,
+      misses: 0,
+      playerX: 200,
+      monoliths: [],
+      gameOver: false,
+      won: false
+    };
+  });
+
+  let spawnTimer = 0;
+  function gameLoop() {
+    spawnTimer++;
+    if (spawnTimer > 45 && !state.gameOver && !state.won) {
+      spawnTimer = 0;
+      state.monoliths.push({
+        x: Math.random() * 340 + 30,
+        y: 0,
+        speed: 2 + Math.random() * 2,
+        type: 'monolith'
+      });
+    }
+
+    state = updateGame(state, { dx: inputDx });
+
+    ctx.fillStyle = '#130f0d';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = '#28201b';
+    ctx.lineWidth = 1;
+    for(let i = 0; i < canvas.width; i += 40) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+    }
+
+    for (let m of state.monoliths) {
+      ctx.fillStyle = '#c0392b';
+      ctx.fillRect(m.x - 20, m.y - 12, 40, 24);
+      ctx.strokeStyle = '#f3ead8';
+      ctx.strokeRect(m.x - 20, m.y - 12, 40, 24);
+      ctx.fillStyle = '#f3ead8';
+      ctx.font = '10px monospace';
+      ctx.fillText('RUSTC', m.x - 17, m.y + 4);
+    }
+
+    ctx.fillStyle = '#d4a34a';
+    ctx.fillRect(state.playerX - 35, 360, 70, 20);
+    ctx.fillStyle = '#1c1613';
+    ctx.fillRect(state.playerX - 25, 365, 50, 10);
+    ctx.fillStyle = '#f3ead8';
+    ctx.font = '9px monospace';
+    ctx.fillText('STABLE MIR', state.playerX - 28, 354);
+
+    statusText.innerText = 'Score: ' + state.score + ' | Misses: ' + state.misses + '/5';
+
+    if (state.gameOver) {
+      ctx.fillStyle = 'rgba(28, 22, 19, 0.85)';
+      ctx.fillRect(50, 140, 300, 120);
+      ctx.strokeStyle = '#d4a34a';
+      ctx.strokeRect(50, 140, 300, 120);
+      ctx.fillStyle = '#c0392b';
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText('STACK OVERFLOW!', 95, 180);
+      ctx.fillStyle = '#f3ead8';
+      ctx.font = '12px monospace';
+      ctx.fillText('Monolithic crash. Press Restart.', 85, 215);
+    } else if (state.won) {
+      ctx.fillStyle = 'rgba(28, 22, 19, 0.85)';
+      ctx.fillRect(50, 140, 300, 120);
+      ctx.strokeStyle = '#d4a34a';
+      ctx.strokeRect(50, 140, 300, 120);
+      ctx.fillStyle = '#d4a34a';
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText('LIBRARIFIED!', 125, 180);
+      ctx.fillStyle = '#f3ead8';
+      ctx.font = '12px monospace';
+      ctx.fillText('Stable MIR achieved successfully!', 75, 215);
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
