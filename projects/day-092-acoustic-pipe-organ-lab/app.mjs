@@ -1,0 +1,3 @@
+export function calculatePipeFrequency(lengthMeters, openEnd = true, airTempC = 20) { if (lengthMeters <= 0) return 0; const speedOfSound = 331.3 * Math.sqrt(1 + airTempC / 273.15); if (openEnd) { return speedOfSound / (2 * lengthMeters); } else { return speedOfSound / (4 * lengthMeters); } }
+export function calculateWindchestPressure(basePressureKPa, valveOpenness) { if (valveOpenness < 0) return 0; if (valveOpenness > 1) return basePressureKPa; return basePressureKPa * Math.pow(valveOpenness, 1.5); }
+export function updateAirflowVelocity(currentVel, targetVel, damping = 0.85) { return currentVel * damping + targetVel * (1 - damping); }
