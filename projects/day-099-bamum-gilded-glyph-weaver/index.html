@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Bamum Gilded Glyph Weaver</title>
+<style>
+body {
+  background-color: #2b1d12;
+  color: #f3e5ab;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  margin-bottom: 4px;
+  font-size: 1.8rem;
+  letter-spacing: 2px;
+  color: #f3e5ab;
+  text-shadow: 2px 2px #d4af37;
+}
+.subtitle {
+  font-size: 0.9rem;
+  color: #d4af37;
+  margin-bottom: 16px;
+}
+canvas {
+  border: 4px solid #d4af37;
+  background-color: #1a110a;
+  box-shadow: 6px 6px 0px #d4af37;
+  cursor: crosshair;
+}
+.ui-panel {
+  margin-top: 15px;
+  display: flex;
+  gap: 25px;
+  align-items: center;
+  font-size: 1.1rem;
+}
+button {
+  background-color: #d4af37;
+  color: #1a110a;
+  border: 2px solid #f3e5ab;
+  padding: 8px 16px;
+  font-family: monospace;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 3px 3px 0px #f3e5ab;
+}
+button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #f3e5ab;
+}
+</style>
+</head>
+<body>
+<h1>BAMUM GILDED GLYPH WEAVER</h1>
+<div class='subtitle'>Thread Tension & Golden Tapestry Crafting</div>
+<canvas id='gameCanvas' width='800' height='480'></canvas>
+<div class='ui-panel'>
+  <span id='scoreDisplay'>Score: 0</span>
+  <span id='tensionDisplay'>Tension: 50%</span>
+  <span id='livesDisplay'>Lives: 3</span>
+  <button id='restartBtn'>RESTART</button>
+</div>
+<script>
+function createGameState() {
+  return {
+    score: 0,
+    lives: 3,
+    gameOver: false,
+    tension: 50,
+    shuttles: [
+      { id: 1, x: 100, y: 50, speed: 2, symbol: 'ꚠ', matched: false },
+      { id: 2, x: 300, y: 120, speed: 1.5, symbol: 'ꚡ', matched: false },
+      { id: 3, x: 500, y: 200, speed: 2.2, symbol: 'ꚢ', matched: false }
+    ]
+  };
+}
+
+function updateGameStep(state) {
+  if (state.gameOver) return state;
+  let newLives = state.lives;
+  let newScore = state.score;
+  
+  const updatedShuttles = state.shuttles.map(s => {
+    let nx = s.x + s.speed;
+    let matched = s.matched;
+    if (nx > 800) {
+      if (!matched) {
+        newLives -= 1;
+      }
+      return {
+        ...s,
+        x: -40,
+        y: Math.floor(Math.random() * 320) + 40,
+        speed: 1.5 + Math.random() * 2,
+        matched: false
+      };
+    }
+    return { ...s, x: nx, matched };
+  });
+
+  return {
+    ...state,
+    score: newScore,
+    lives: newLives,
+    shuttles: updatedShuttles,
+    gameOver: newLives <= 0
+  };
+}
+
+function handleInput(state, type, payload) {
+  if (state.gameOver) return state;
+  if (type === 'keydown') {
+    let nt = state.tension;
+    if (payload === 'ArrowUp' || payload === 'w') nt = Math.min(100, state.tension + 10);
+    if (payload === 'ArrowDown' || payload === 's') nt = Math.max(0, state.tension - 10);
+    return { ...state, tension: nt };
+  }
+  if (type === 'click') {
+    let newScore = state.score;
+    let updatedShuttles = state.shuttles.map(s => {
+      const dist = Math.abs(s.x - payload.x);
+      if (dist < 40 && !s.matched) {
+        newScore += 25;
+        return { ...s, matched: true };
+      }
+      return s;
+    });
+    return { ...state, score: newScore, shuttles: updatedShuttles };
+  }
+  return state;
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const tensionDisplay = document.getElementById('tensionDisplay');
+const livesDisplay = document.getElementById('livesDisplay');
+const restartBtn = document.getElementById('restartBtn');
+
+let state = createGameState();
+
+window.addEventListener('keydown', (e) => {
+  state = handleInput(state, 'keydown', e.key);
+});
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  state = handleInput(state, 'click', { x, y });
+});
+
+restartBtn.addEventListener('click', () => {
+  state = createGameState();
+});
+
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // Background loom lines
+  ctx.strokeStyle = '#3a2618';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+
+  // Draw shuttles
+  state.shuttles.forEach(s => {
+    ctx.fillStyle = s.matched ? '#d4af37' : '#8b5a2b';
+    ctx.fillRect(s.x, s.y, 50, 40);
+    ctx.strokeStyle = '#f3e5ab';
+    ctx.strokeRect(s.x, s.y, 50, 40);
+    ctx.fillStyle = '#f3e5ab';
+    ctx.font = 'bold 20px monospace';
+    ctx.fillText(s.symbol, s.x + 12, s.y + 28);
+  });
+
+  scoreDisplay.textContent = 'Score: ' + state.score;
+  tensionDisplay.textContent = 'Tension: ' + state.tension + '%';
+  livesDisplay.textContent = 'Lives: ' + state.lives;
+
+  if (state.gameOver) {
+    ctx.fillStyle = 'rgba(26, 17, 10, 0.95)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#d4af37';
+    ctx.font = 'bold 36px monospace';
+    ctx.fillText('LOOM WEAVING HALTED', 160, 220);
+    ctx.fillStyle = '#f3e5ab';
+    ctx.font = '18px monospace';
+    ctx.fillText('Final Score: ' + state.score, 320, 270);
+  }
+}
+
+function loop() {
+  state = updateGameStep(state);
+  render();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
