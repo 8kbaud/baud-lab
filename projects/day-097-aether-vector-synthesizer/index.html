@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Aether Vector Synthesizer</title>
+<style>
+body {
+  margin: 0;
+  background-color: #f4f4f0;
+  color: #111111;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 20px;
+  box-sizing: border-box;
+}
+header {
+  width: 100%;
+  max-width: 900px;
+  border-bottom: 4px solid #111111;
+  padding-bottom: 15px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+}
+.tag {
+  font-size: 0.85rem;
+  font-weight: bold;
+  background: #2563eb;
+  color: #f4f4f0;
+  padding: 4px 8px;
+}
+.workbench {
+  width: 100%;
+  max-width: 900px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+@media(min-width: 768px) {
+  .workbench {
+    grid-template-columns: 2fr 1fr;
+  }
+}
+.panel {
+  border: 2px solid #111111;
+  padding: 20px;
+  background: #ffffff;
+  box-shadow: 4px 4px 0px #111111;
+}
+.panel-title {
+  font-size: 1rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  border-bottom: 2px solid #111111;
+  padding-bottom: 8px;
+  margin-bottom: 15px;
+  display: flex;
+  justify-content: space-between;
+}
+canvas {
+  width: 100%;
+  height: 160px;
+  background: #111111;
+  display: block;
+  border: 2px solid #111111;
+}
+.controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+button.action-btn {
+  background: #dc2626;
+  color: #f4f4f0;
+  border: 2px solid #111111;
+  padding: 10px 20px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 2px 2px 0px #111111;
+}
+button.action-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px #111111;
+}
+.stops {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stop-item {
+  border: 1px solid #111111;
+  padding: 10px;
+  background: #f4f4f0;
+}
+.stop-item label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+.grid-16 {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+@media(min-width: 500px) {
+  .grid-16 {
+    grid-template-columns: repeat(16, 1fr);
+  }
+}
+.step-btn {
+  aspect-ratio: 1;
+  background: #f4f4f0;
+  border: 2px solid #111111;
+  cursor: pointer;
+}
+.step-btn.active {
+  background: #eab308;
+}
+.step-btn.current {
+  border-color: #dc2626;
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Aether Vector Synthesizer</h1>
+    <div style='font-size:0.8rem; margin-top:4px;'>Bauhaus Harmonic Waveform • Multi-Oscillator Sequencer</div>
+  </div>
+  <div class='tag'>DAY 98</div>
+</header>
+
+<div class='workbench'>
+  <div class='panel'>
+    <div class='panel-title'>
+      <span>Vector Oscilloscope</span>
+      <span id='status-text'>Offline</span>
+    </div>
+    <canvas id='oscCanvas'></canvas>
+    <div class='controls' style='margin-top: 15px;'>
+      <button class='action-btn' id='initBtn'>Initialize Audio</button>
+      <button class='action-btn' id='playBtn' style='background:#2563eb;'>Play / Stop</button>
+    </div>
+    <div class='panel-title' style='margin-top:20px;'>Step Sequencer Matrix (16 Beats)</div>
+    <div class='grid-16' id='seqGrid'></div>
+  </div>
+  
+  <div class='panel'>
+    <div class='panel-title'>Vector Timbres</div>
+    <div class='stops'>
+      <div class='stop-item'>
+        <label>Harmonic Alpha</label>
+        <input type='range' id='stopAlpha' min='0' max='1' step='0.05' value='0.7' style='width:100%;'>
+      </div>
+      <div class='stop-item'>
+        <label>Harmonic Beta</label>
+        <input type='range' id='stopBeta' min='0' max='1' step='0.05' value='0.5' style='width:100%;'>
+      </div>
+      <div class='stop-item'>
+        <label>Sub Delta</label>
+        <input type='range' id='stopDelta' min='0' max='1' step='0.05' value='0.3' style='width:100%;'>
+      </div>
+      <div class='stop-item'>
+        <label>Aether Noise</label>
+        <input type='range' id='stopNoise' min='0' max='1' step='0.05' value='0.1' style='width:100%;'>
+      </div>
+    </div>
+    
+    <div class='panel-title' style='margin-top:20px;'>Harmonic Scale</div>
+    <div style='font-size:0.85rem; line-height:1.4;'>
+      Geometric frequency distribution derived from structural modal intervals mapped across 16 steps.
+    </div>
+  </div>
+</div>
+
+<script>
+function calculateStepFrequency(stepIndex) {
+  var baseFrequencies = [
+    130.81, 146.83, 164.81, 196.00, 220.00, 246.94, 293.66, 329.63,
+    349.23, 392.00, 440.00, 493.88, 523.25, 587.33, 659.25, 698.46
+  ];
+  return baseFrequencies[stepIndex % baseFrequencies.length];
+}
+
+function createDefaultSequence(length) {
+  var len = length || 16;
+  var seq = new Array(len);
+  for (var i = 0; i < len; i++) {
+    seq[i] = false;
+  }
+  var activeIndices = [0, 2, 4, 7, 10, 12, 14];
+  for (var j = 0; j < activeIndices.length; j++) {
+    var idx = activeIndices[j];
+    if (idx < len) {
+      seq[idx] = true;
+    }
+  }
+  return seq;
+}
+
+var canvas = document.getElementById('oscCanvas');
+var ctx = canvas.getContext('2d');
+function resizeCanvas() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+var audioCtx = null;
+var analyser = null;
+var isPlaying = false;
+var currentStep = 0;
+var timerId = null;
+
+var sequence = createDefaultSequence(16);
+var gridEl = document.getElementById('seqGrid');
+
+function renderGrid() {
+  gridEl.innerHTML = '';
+  for (var i = 0; i < sequence.length; i++) {
+    (function(idx) {
+      var btn = document.createElement('button');
+      var cls = 'step-btn';
+      if (sequence[idx]) cls += ' active';
+      if (idx === currentStep) cls += ' current';
+      btn.className = cls;
+      btn.addEventListener('click', function() {
+        sequence[idx] = !sequence[idx];
+        renderGrid();
+      });
+      gridEl.appendChild(btn);
+    })(i);
+  }
+}
+renderGrid();
+
+document.getElementById('initBtn').addEventListener('click', function() {
+  if (!audioCtx) {
+    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContextClass();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.connect(audioCtx.destination);
+    document.getElementById('status-text').textContent = 'Online';
+  } else if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+});
+
+function playTone(freq) {
+  if (!audioCtx) return;
+  var now = audioCtx.currentTime;
+  var osc = audioCtx.createOscillator();
+  
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, now);
+  
+  var masterGain = audioCtx.createGain();
+  masterGain.gain.setValueAtTime(0.15, now);
+  masterGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+  
+  osc.connect(masterGain);
+  masterGain.connect(analyser);
+  
+  osc.start(now);
+  osc.stop(now + 0.35);
+}
+
+function stepTick() {
+  if (sequence[currentStep]) {
+    var freq = calculateStepFrequency(currentStep);
+    playTone(freq);
+  }
+  renderGrid();
+  currentStep = (currentStep + 1) % 16;
+}
+
+document.getElementById('playBtn').addEventListener('click', function() {
+  if (!audioCtx) return;
+  isPlaying = !isPlaying;
+  if (isPlaying) {
+    currentStep = 0;
+    timerId = setInterval(stepTick, 180);
+  } else {
+    clearInterval(timerId);
+    renderGrid();
+  }
+});
+
+function drawVisualizer() {
+  requestAnimationFrame(drawVisualizer);
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  if (!analyser) {
+    ctx.fillStyle = '#eab308';
+    ctx.font = '12px monospace';
+    ctx.fillText('AUDIO CONTEXT STANDBY', 20, 30);
+    return;
+  }
+  
+  var bufferLength = analyser.frequencyBinCount;
+  var dataArray = new Uint8Array(bufferLength);
+  analyser.getByteTimeDomainData(dataArray);
+  
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#eab308';
+  ctx.beginPath();
+  
+  var sliceWidth = canvas.width / bufferLength;
+  var x = 0;
+  for (var i = 0; i < bufferLength; i++) {
+    var v = dataArray[i] / 128.0;
+    var y = v * (canvas.height / 2);
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+    x += sliceWidth;
+  }
+  ctx.stroke();
+}
+drawVisualizer();
+</script>
+</body>
+</html>
