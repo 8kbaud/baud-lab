@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lepidopteran Bio-Acoustic Resonance Chamber</title>
+<style>
+body {
+  background-color: "#f5efe2";
+  background-color: #f5efe2;
+  color: #1a1917;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.container {
+  max-width: 900px;
+  width: 100%;
+  border: 2px solid #1a1917;
+  padding: 24px;
+  box-shadow: 8px 8px 0px #1a1917;
+  background: #fcf9f2;
+}
+h1 {
+  margin-top: 0;
+  font-size: 1.8rem;
+  letter-spacing: -1px;
+  border-bottom: 2px solid #1a1917;
+  padding-bottom: 10px;
+}
+.canvas-wrap {
+  border: 2px solid #1a1917;
+  margin: 20px 0;
+  background: #f5efe2;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 220px;
+}
+.controls {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+button {
+  background: #2553a1;
+  color: #f5efe2;
+  border: 2px solid #1a1917;
+  padding: 10px 20px;
+  font-family: monospace;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 3px 3px 0px #1a1917;
+}
+button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #1a1917;
+}
+.panel {
+  border: 2px dashed #1a1917;
+  padding: 12px;
+  margin-top: 15px;
+  background: #fff;
+}
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 15px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>LEPIDOPTERAN BIO-ACOUSTIC RESONANCE CHAMBER</h1>
+  <p>Entomological Acoustic Specimen Lab | 1913 Frequency Analysis</p>
+  
+  <div class="controls">
+    <button id="startBtn">Ignite Acoustic Engine</button>
+    <button id="droneBtn">Toggle Specimen Drone</button>
+  </div>
+
+  <div class="slider-group">
+    <label>Wing Span Harmonic Spread: <input type="range" id="spanRange" min="100" max="800" value="320"></label>
+    <span id="spanVal">320 Hz</span>
+  </div>
+
+  <div class="slider-group">
+    <label>Metamorphic Modulation Depth: <input type="range" id="modRange" min="1" max="50" value="15"></label>
+    <span id="modVal">15 %</span>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="resonatorCanvas" width="850" height="220"></canvas>
+  </div>
+
+  <div class="panel">
+    <strong>Field Notes:</strong> This apparatus simulates the sympathetic vibrational frequencies of preserved Lepidoptera wings. Ignite the engine and adjust specimen sliders to modulate harmonic resonance.
+  </div>
+</div>
+
+<script>
+function calculateHarmonicFrequency(base, multiplier) {
+  return base * multiplier;
+}
+
+function clampValue(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+let audioCtx = null;
+let isDroneActive = false;
+let osc1 = null;
+let osc2 = null;
+let gainNode = null;
+let baseFreq = 320;
+let modDepth = 15;
+
+const startBtn = document.getElementById('startBtn');
+const droneBtn = document.getElementById('droneBtn');
+const spanRange = document.getElementById('spanRange');
+const spanVal = document.getElementById('spanVal');
+const modRange = document.getElementById('modRange');
+const modVal = document.getElementById('modVal');
+const canvas = document.getElementById('resonatorCanvas');
+const ctx = canvas.getContext('2d');
+
+startBtn.addEventListener('click', function() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  startBtn.textContent = 'Engine Ready';
+});
+
+function startDrone() {
+  if (!audioCtx) return;
+  if (isDroneActive) return;
+
+  osc1 = audioCtx.createOscillator();
+  osc2 = audioCtx.createOscillator();
+  gainNode = audioCtx.createGain();
+
+  osc1.type = 'sine';
+  osc2.type = 'triangle';
+
+  osc1.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+  osc2.frequency.setValueAtTime(calculateHarmonicFrequency(baseFreq, 1.498), audioCtx.currentTime);
+
+  gainNode.gain.setValueAtTime(0.001, audioCtx.currentTime);
+  gainNode.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 1.0);
+
+  osc1.connect(gainNode);
+  osc2.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+
+  osc1.start();
+  osc2.start();
+  isDroneActive = true;
+  droneBtn.textContent = 'Silence Specimen';
+}
+
+function stopDrone() {
+  if (!isDroneActive) return;
+  try {
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
+    setTimeout(function() {
+      if (osc1) { osc1.stop(); osc1.disconnect(); }
+      if (osc2) { osc2.stop(); osc2.disconnect(); }
+    }, 500);
+  } catch (e) {}
+  isDroneActive = false;
+  droneBtn.textContent = 'Toggle Specimen Drone';
+}
+
+droneBtn.addEventListener('click', function() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  if (isDroneActive) {
+    stopDrone();
+  } else {
+    startDrone();
+  }
+});
+
+spanRange.addEventListener('input', function(e) {
+  baseFreq = parseInt(e.target.value, 10);
+  spanVal.textContent = baseFreq + ' Hz';
+  if (isDroneActive && osc1 && osc2) {
+    osc1.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+    osc2.frequency.setValueAtTime(calculateHarmonicFrequency(baseFreq, 1.498), audioCtx.currentTime);
+  }
+});
+
+modRange.addEventListener('input', function(e) {
+  modDepth = parseInt(e.target.value, 10);
+  modVal.textContent = modDepth + ' %';
+});
+
+function drawResonator() {
+  ctx.fillStyle = '#f5efe2';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Draw entomological grid lines
+  ctx.strokeStyle = 'rgba(26, 25, 23, 0.1)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 30) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+
+  // Draw bio-acoustic harmonic wave
+  ctx.strokeStyle = '#2553a1';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+
+  let sliceWidth = canvas.width / 100;
+  let curX = 0;
+
+  for (let i = 0; i < 100; i++) {
+    let ampMod = isDroneActive ? (modDepth / 10) : 2;
+    let freqMod = baseFreq * 0.002;
+    let v = Math.sin(Date.now() * 0.003 * freqMod + i * 0.2) * ampMod * 8;
+    v += Math.cos(Date.now() * 0.0015 + i * 0.4) * (ampMod * 4);
+    
+    let y = canvas.height / 2 + v;
+    if (i === 0) {
+      ctx.moveTo(curX, y);
+    } else {
+      ctx.lineTo(curX, y);
+    }
+    curX += sliceWidth;
+  }
+  ctx.stroke();
+
+  requestAnimationFrame(drawResonator);
+}
+drawResonator();
+</script>
+</body>
+</html>
