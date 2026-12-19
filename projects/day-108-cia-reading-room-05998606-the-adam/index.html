@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CIA Reading Room 05998606: THE ADAM AND EVE STORY</title>
+<style>
+  body { margin:0; padding:18px; background:#101218; color:#e6e6e1; font-family:ui-sans-serif,system-ui,sans-serif; }
+  .box { border:1px solid #2a2e39; border-radius:12px; padding:16px; background:#161922; }
+  h2 { margin:0 0 6px; font-size:15px; }
+  p { margin:0 0 12px; font-size:12px; color:#9aa0ad; }
+  canvas { width:100%; height:130px; display:block; background:#0b0d13; border:1px solid #252935; border-radius:8px; }
+  .controls { display:flex; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  button { background:#f59e0b; color:#111216; border:0; border-radius:8px; padding:7px 12px; font-weight:600; cursor:pointer; }
+  input[type=range] { accent-color:#f59e0b; flex:1; min-width:120px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>CIA Reading Room 05998606: THE ADAM AND EVE STORY</h2>
+  <p>Day 108 interactive bench sketch &middot; sparked by CIA Reading Room 05998606: THE ADAM AND EVE STORY</p>
+  <canvas id="stage" width="420" height="130"></canvas>
+  <div class="controls">
+    <button id="toggle">Start</button>
+    <input id="tempo" type="range" min="1" max="12" value="4" />
+  </div>
+</div>
+<script>
+  const cv = document.getElementById("stage");
+  const ctx = cv.getContext("2d");
+  const slider = document.getElementById("tempo");
+  const btn = document.getElementById("toggle");
+  let running = false, t = 0, raf = 0;
+  function draw() {
+    ctx.fillStyle = "#0b0d13";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    const speed = Number(slider.value) * 0.015;
+    for (let i = 0; i < 14; i++) {
+      const x = 20 + i * 28;
+      const y = 65 + Math.sin(t + i * 0.55) * 34;
+      ctx.fillStyle = i % 3 === 0 ? "#f59e0b" : "#93c5fd";
+      ctx.beginPath();
+      ctx.arc(x, y, 5 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (running) { t += speed; raf = requestAnimationFrame(draw); }
+  }
+  btn.addEventListener("click", () => {
+    running = !running;
+    btn.textContent = running ? "Pause" : "Start";
+    if (running) draw(); else cancelAnimationFrame(raf);
+  });
+  draw();
+</script>
+</body>
+</html>
