@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Varnished Compiler Crate Loom</title>
+<style>
+body {
+  background-color: #1c1613;
+  color: #f3ead8;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  color: #d4a34a;
+  margin-bottom: 5px;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+.subtitle {
+  color: #a89f91;
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+}
+#workbench {
+  position: relative;
+  border: 4px solid #d4a34a;
+  background: radial-gradient(circle at center, #261f1b 0%, #15110e 100%);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 40px rgba(0,0,0,0.9);
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: crosshair;
+}
+canvas {
+  display: block;
+}
+.stats {
+  margin-top: 15px;
+  display: flex;
+  gap: 20px;
+  background: #261f1b;
+  padding: 10px 20px;
+  border: 1px solid #d4a34a;
+  border-radius: 4px;
+  color: #d4a34a;
+}
+button {
+  background: #d4a34a;
+  color: #1c1613;
+  border: none;
+  padding: 8px 16px;
+  font-family: monospace;
+  font-weight: bold;
+  cursor: pointer;
+  border-radius: 3px;
+  margin-top: 10px;
+}
+button:hover {
+  background: #e6b85c;
+}
+</style>
+</head>
+<body>
+<h1>Varnished Compiler Crate Loom</h1>
+<div class='subtitle'>Stable MIR Decentralized Node Graph Workbench</div>
+<div id='workbench'>
+  <canvas id='loomCanvas' width='800' height='500'></canvas>
+</div>
+<div class='stats'>
+  <div id='statThroughput'>Throughput: 0 tok/s</div>
+  <div id='statNodes'>Active Crates: 4</div>
+</div>
+<button id='addNodeBtn'>+ Spawn Crate</button>
+
+<script>
+const canvas = document.getElementById('loomCanvas');
+const ctx = canvas.getContext('2d');
+
+let nodes = [
+  { id: 'rustc_interface', x: 150, y: 150, capacity: 25, radius: 28, color: '#d4a34a' },
+  { id: 'stable_mir', x: 400, y: 200, capacity: 40, radius: 34, color: '#e0c068' },
+  { id: 'rustc_span', x: 250, y: 350, capacity: 15, radius: 22, color: '#b8860b' },
+  { id: 'codegen_backend', x: 600, y: 300, capacity: 30, radius: 30, color: '#cd853f' }
+];
+
+let edges = [
+  { from: nodes[0], to: nodes[1] },
+  { from: nodes[2], to: nodes[0] },
+  { from: nodes[1], to: nodes[3] }
+];
+
+let selectedNode = null;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+function calculateThroughput() {
+  let totalCap = nodes.reduce((acc, n) => acc + n.capacity, 0);
+  let mult = 1 + (edges.length * 0.15);
+  return Math.round(totalCap * mult);
+}
+
+function updateStats() {
+  document.getElementById('statThroughput').innerText = 'Throughput: ' + calculateThroughput() + ' tok/s';
+  document.getElementById('statNodes').innerText = 'Active Crates: ' + nodes.length;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw brass grid lines
+  ctx.strokeStyle = 'rgba(212, 163, 74, 0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  // Draw edges
+  ctx.strokeStyle = '#d4a34a';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#d4a34a';
+  ctx.shadowBlur = 8;
+  edges.forEach(edge => {
+    ctx.beginPath();
+    ctx.moveTo(edge.from.x, edge.from.y);
+    ctx.lineTo(edge.to.x, edge.to.y);
+    ctx.stroke();
+  });
+  ctx.shadowBlur = 0;
+
+  // Draw nodes
+  nodes.forEach(node => {
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#1c1613';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = node === selectedNode ? '#fff' : node.color;
+    ctx.stroke();
+
+    // Text label
+    ctx.fillStyle = '#f3ead8';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(node.id, node.x, node.y - node.radius - 8);
+  });
+
+  requestAnimationFrame(draw);
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const mouseY = e.clientY - rect.top;
+
+  selectedNode = nodes.find(n => {
+    const dist = Math.hypot(n.x - mouseX, n.y - mouseY);
+    return dist < n.radius;
+  });
+
+  if (selectedNode) {
+    dragOffsetX = mouseX - selectedNode.x;
+    dragOffsetY = mouseY - selectedNode.y;
+  } else {
+    // Create connection or spawn node if clicked on empty space
+    if (nodes.length > 0) {
+      const target = nodes[0];
+      // Simple interaction: click empty space to add edge to first node
+    }
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  if (!selectedNode) return;
+  const rect = canvas.getBoundingClientRect();
+  selectedNode.x = Math.max(30, Math.min(canvas.width - 30, e.clientX - rect.left - dragOffsetX));
+  selectedNode.y = Math.max(30, Math.min(canvas.height - 30, e.clientY - rect.top - dragOffsetY));
+});
+
+window.addEventListener('mouseup', () => {
+  selectedNode = null;
+});
+
+document.getElementById('addNodeBtn').addEventListener('click', () => {
+  const id = 'crate_' + (nodes.length + 1);
+  const newNode = {
+    id: id,
+    x: Math.random() * (canvas.width - 100) + 50,
+    y: Math.random() * (canvas.height - 100) + 50,
+    capacity: Math.floor(Math.random() * 25) + 10,
+    radius: 25,
+    color: '#d4a34a'
+  };
+  if (nodes.length > 0) {
+    edges.push({ from: nodes[Math.floor(Math.random() * nodes.length)], to: newNode });
+  }
+  nodes.push(newNode);
+  updateStats();
+});
+
+updateStats();
+draw();
+</script>
+</body>
+</html>
