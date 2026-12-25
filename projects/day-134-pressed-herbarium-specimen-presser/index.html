@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Pressed Herbarium Specimen Presser</title>
+<style>
+body {
+  background-color: #eef2e6;
+  color: #232b24;
+  font-family: 'Courier New', Courier, monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.plate-frame {
+  border: 4px double #3f6212;
+  padding: 16px;
+  background: #eef2e6;
+  box-shadow: 0 4px 12px rgba(35,43,36,0.15);
+  max-width: 800px;
+  width: 100%;
+}
+header {
+  text-align: center;
+  border-bottom: 2px solid #3f6212;
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+}
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: 2px;
+  color: #232b24;
+}
+.subtitle {
+  font-style: italic;
+  color: #c2410c;
+  font-size: 0.9rem;
+  margin-top: 4px;
+}
+canvas {
+  display: block;
+  background: #f4f7ee;
+  border: 1px solid #3f6212;
+  cursor: crosshair;
+  width: 100%;
+  height: 400px;
+}
+.controls {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+.annotation {
+  margin-top: 15px;
+  border-top: 1px dashed #3f6212;
+  padding-top: 10px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+button {
+  background: #3f6212;
+  color: #eef2e6;
+  border: none;
+  padding: 6px 12px;
+  font-family: monospace;
+  cursor: pointer;
+}
+button:hover {
+  background: #c2410c;
+}
+</style>
+</head>
+<body>
+<div class='plate-frame'>
+  <header>
+    <h1>PRESSED HERBARIUM SPECIMEN PRESSER</h1>
+    <div class='subtitle'>Taxonomic Pressurization &amp; Specimen Flattening Bench</div>
+  </header>
+  <canvas id='herbCanvas'></canvas>
+  <div class='controls'>
+    <div>Active Press: <span id='probeStatus'>/press?target=fern_alpha</span></div>
+    <div>Taxa Module: <span id='authStatus'>sec_module_v1</span></div>
+    <button id='resetBtn'>Reset Specimens</button>
+  </div>
+  <div class='annotation' id='annotationBox'>
+    Specimen Press 134-B: Drag botanical specimens across the sage matrix to calibrate pressure metrics. Click any node to toggle taxonomic preservation state.
+  </div>
+</div>
+<script>
+function createHerbariumState() {
+  return {
+    nodes: [
+      { id: 'fern_alpha', label: 'fern_alpha', x: 150, y: 100, auth: true },
+      { id: 'moss_beta', label: 'moss_beta', x: 500, y: 120, auth: false },
+      { id: 'lichen_gamma', label: 'lichen_gamma', x: 300, y: 280, auth: true }
+    ]
+  };
+}
+
+function updateNodePosition(state, index, x, y) {
+  const updatedNodes = state.nodes.map((node, i) => {
+    if (i === index) {
+      return Object.assign({}, node, { x: x, y: y });
+    }
+    return node;
+  });
+  return Object.assign({}, state, { nodes: updatedNodes });
+}
+
+function toggleAuthModule(state, index) {
+  const updatedNodes = state.nodes.map((node, i) => {
+    if (i === index) {
+      return Object.assign({}, node, { auth: !node.auth });
+    }
+    return node;
+  });
+  return Object.assign({}, state, { nodes: updatedNodes });
+}
+
+function computeProbeMetrics(state) {
+  const centerX = 400;
+  const centerY = 200;
+  let closestNode = state.nodes[0];
+  let minDist = Infinity;
+
+  state.nodes.forEach(node => {
+    const dist = Math.hypot(node.x - centerX, node.y - centerY);
+    if (dist < minDist) {
+      minDist = dist;
+      closestNode = node;
+    }
+  });
+
+  const activeAuth = closestNode.auth ? 'taxa_secure_press' : 'default_dry';
+  const summary = 'Target ' + closestNode.id + ' selected via press distance ' + Math.round(minDist) + 'px with taxa module [' + activeAuth + '].';
+
+  return {
+    activeTarget: closestNode.id,
+    activeAuth: activeAuth,
+    minDistance: Math.round(minDist),
+    summary: summary
+  };
+}
+
+const canvas = document.getElementById('herbCanvas');
+const ctx = canvas.getContext('2d');
+const probeStatus = document.getElementById('probeStatus');
+const authStatus = document.getElementById('authStatus');
+const annotationBox = document.getElementById('annotationBox');
+const resetBtn = document.getElementById('resetBtn');
+
+function resizeCanvas() {
+  canvas.width = canvas.parentElement.clientWidth - 36;
+  canvas.height = 380;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+let state = createHerbariumState();
+let draggingIndex = null;
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  ctx.strokeStyle = '#d4ddc7';
+  ctx.lineWidth = 1;
+  for(let x=0; x<canvas.width; x+=40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for(let y=0; y<canvas.height; y+=40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height / 2;
+  
+  ctx.strokeStyle = '#3f6212';
+  ctx.setLineDash([4, 4]);
+  state.nodes.forEach(node => {
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.lineTo(node.x, node.y);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#c2410c';
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#232b24';
+  ctx.font = '10px monospace';
+  ctx.fillText('/press', centerX - 18, centerY - 16);
+
+  state.nodes.forEach((node, i) => {
+    ctx.fillStyle = node.auth ? '#3f6212' : '#c2410c';
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.fillStyle = '#232b24';
+    ctx.fillText(node.label + ' (' + (node.auth ? 'pressed' : 'raw') + ')', node.x + 12, node.y + 4);
+  });
+
+  const metrics = computeProbeMetrics(state);
+  probeStatus.textContent = '/press?target=' + metrics.activeTarget;
+  authStatus.textContent = metrics.activeAuth;
+  annotationBox.textContent = 'Specimen Press 134-B: ' + metrics.summary;
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  
+  state.nodes.forEach((node, i) => {
+    const dist = Math.hypot(node.x - x, node.y - y);
+    if (dist < 15) {
+      draggingIndex = i;
+    }
+  });
+
+  if (draggingIndex === null) {
+    state.nodes.forEach((node, i) => {
+      const dist = Math.hypot(node.x - x, node.y - y);
+      if (dist < 30) {
+        state = toggleAuthModule(state, i);
+      }
+    });
+  }
+  draw();
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  if (draggingIndex !== null) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.max(20, Math.min(canvas.width - 20, e.clientX - rect.left));
+    const y = Math.max(20, Math.min(canvas.height - 20, e.clientY - rect.top));
+    state = updateNodePosition(state, draggingIndex, x, y);
+    draw();
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  draggingIndex = null;
+});
+
+resetBtn.addEventListener('click', () => {
+  state = createHerbariumState();
+  draw();
+});
+
+draw();
+</script>
+</body>
+</html>
