@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Rode Orm Fjords Drifter</title>
+<style>
+body {
+  background-color: #f5efe2;
+  color: #1a1917;
+  font-family: 'Courier New', Courier, monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+h1 {
+  font-size: 1.8rem;
+  margin-bottom: 5px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.subtitle {
+  font-size: 0.9rem;
+  color: #d94f30;
+  margin-bottom: 15px;
+}
+canvas {
+  border: 3px solid #1a1917;
+  background-color: #faf5eb;
+  box-shadow: 6px 6px 0px #1a1917;
+  display: block;
+}
+.controls {
+  margin-top: 15px;
+  font-size: 0.95rem;
+  text-align: center;
+}
+button {
+  background-color: #2553a1;
+  color: #f5efe2;
+  border: 2px solid #1a1917;
+  padding: 8px 16px;
+  font-family: 'Courier New', Courier, monospace;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 3px 3px 0px #1a1917;
+  margin-top: 10px;
+}
+button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #1a1917;
+}
+</style>
+</head>
+<body>
+<h1>Rode Orm Fjords Drifter</h1>
+<div class='subtitle'>Day 131 Exhibition Artifact &mdash; Warm Risograph Edition</div>
+<canvas id='gameCanvas' width='700' height='450'></canvas>
+<div class='controls'>
+  <div>Controls: [Left / Right] Rudder &nbsp;|&nbsp; [Up / Down] Sail Trim</div>
+  <button id='restartBtn'>Restart Voyage</button>
+</div>
+<script>
+function calculateWindForce(shipAngle, sailAngle, wind) {
+  var relativeAngle = wind.angle - (shipAngle + sailAngle);
+  return Math.cos(relativeAngle) * wind.strength;
+}
+
+function updateShipState(state, wind) {
+  var force = calculateWindForce(state.angle, state.sailAngle, wind);
+  var newSpeed = Math.max(0.5, Math.min(4.0, state.speed + force * 0.05));
+  var vx = Math.cos(state.angle) * newSpeed;
+  var vy = Math.sin(state.angle) * newSpeed;
+
+  var newY = state.y + vy;
+  if (newY < 45) newY = 45;
+  if (newY > 405) newY = 405;
+
+  return {
+    x: state.x,
+    y: newY,
+    vx: vx,
+    vy: vy,
+    angle: state.angle,
+    sailAngle: state.sailAngle,
+    speed: newSpeed,
+    score: state.score,
+    gameOver: state.gameOver,
+    distance: state.distance
+  };
+}
+
+function checkCollision(x1, y1, x2, y2, radius) {
+  var dx = x1 - x2;
+  var dy = y1 - y2;
+  var distance = Math.sqrt(dx * dx + dy * dy);
+  return distance < (radius + 12);
+}
+
+var canvas = document.getElementById('gameCanvas');
+var ctx = canvas.getContext('2d');
+var restartBtn = document.getElementById('restartBtn');
+
+var state = {
+  x: 100,
+  y: 225,
+  vx: 1,
+  vy: 0,
+  angle: 0,
+  sailAngle: 0,
+  speed: 1.5,
+  score: 0,
+  gameOver: false,
+  distance: 0
+};
+
+var keys = {};
+window.addEventListener('keydown', function(e) { keys[e.key] = true; });
+window.addEventListener('keyup', function(e) { keys[e.key] = false; });
+restartBtn.addEventListener('click', resetGame);
+
+function resetGame() {
+  state.x = 100;
+  state.y = 225;
+  state.vx = 1;
+  state.vy = 0;
+  state.angle = 0;
+  state.sailAngle = 0;
+  state.speed = 1.5;
+  state.score = 0;
+  state.gameOver = false;
+  state.distance = 0;
+}
+
+var obstacles = [
+  { x: 300, y: 100, r: 40 },
+  { x: 500, y: 320, r: 50 },
+  { x: 700, y: 150, r: 45 }
+];
+
+function gameLoop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  if (!state.gameOver) {
+    if (keys['ArrowLeft']) state.angle -= 0.04;
+    if (keys['ArrowRight']) state.angle += 0.04;
+    if (keys['ArrowUp']) state.sailAngle += 0.05;
+    if (keys['ArrowDown']) state.sailAngle -= 0.05;
+
+    var wind = { angle: -0.2, strength: 1.2 };
+    state = updateShipState(state, wind);
+    state.distance += state.speed;
+
+    obstacles.forEach(function(obs) {
+      obs.x -= state.speed;
+      if (obs.x < -50) {
+        obs.x = canvas.width + 50;
+        obs.y = 50 + Math.random() * 350;
+        state.score += 10;
+      }
+      if (checkCollision(state.x, state.y, obs.x, obs.y, obs.r)) {
+        state.gameOver = true;
+      }
+    });
+  }
+
+  ctx.fillStyle = '#1a1917';
+  ctx.fillRect(0, 0, canvas.width, 25);
+  ctx.fillRect(0, canvas.height - 25, canvas.width, 25);
+
+  ctx.fillStyle = '#d94f30';
+  obstacles.forEach(function(obs) {
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1a1917';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  ctx.save();
+  ctx.translate(state.x, state.y);
+  ctx.rotate(state.angle);
+  ctx.fillStyle = '#2553a1';
+  ctx.beginPath();
+  ctx.moveTo(20, 0);
+  ctx.lineTo(-15, -10);
+  ctx.lineTo(-10, 0);
+  ctx.lineTo(-15, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#1a1917';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.rotate(state.sailAngle);
+  ctx.fillStyle = '#f5efe2';
+  ctx.fillRect(-4, -12, 8, 24);
+  ctx.strokeRect(-4, -12, 8, 24);
+  ctx.restore();
+
+  ctx.fillStyle = '#1a1917';
+  ctx.font = '14px Courier New';
+  ctx.fillText('Score: ' + state.score, 30, 50);
+  ctx.fillText('Distance: ' + Math.floor(state.distance) + ' leagues', 30, 70);
+
+  if (state.gameOver) {
+    ctx.fillStyle = 'rgba(245, 239, 226, 0.85)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#d94f30';
+    ctx.font = 'bold 28px Courier New';
+    ctx.fillText('AGROUND! VOYAGE HALTED', 140, 200);
+    ctx.fillStyle = '#1a1917';
+    ctx.font = '16px Courier New';
+    ctx.fillText('Final Score: ' + state.score, 260, 240);
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
