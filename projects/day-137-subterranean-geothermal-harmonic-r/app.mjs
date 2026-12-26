@@ -1,0 +1,1 @@
+export function calculateValveFrequency(baseFreq, valveIndex, pressure) { const multiplier = 1 + (valveIndex * 0.75) + (pressure * 0.2); return Math.max(40, Math.min(2500, baseFreq * multiplier)); } export function getValveCoordinates(offset, depth, centerX, centerY) { return { x: centerX + offset, y: centerY + depth }; }
