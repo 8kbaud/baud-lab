@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Prismatic Node Circuit Alignment</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #120826;
+    color: #f3e8ff;
+    font-family: monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  #container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 2px solid #c084fc;
+    padding: 20px;
+    background-color: #1e113a;
+    box-shadow: 0 0 20px rgba(192, 132, 252, 0.3);
+    max-width: 600px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  h1 {
+    font-size: 1.3rem;
+    margin: 0 0 5px 0;
+    letter-spacing: 2px;
+    text-align: center;
+    color: #f3e8ff;
+    border-bottom: 1px dashed #c084fc;
+    padding-bottom: 8px;
+    width: 100%;
+  }
+  .subtitle {
+    font-size: 0.75rem;
+    color: #d8b4fe;
+    margin-bottom: 15px;
+    text-align: center;
+  }
+  canvas {
+    background-color: #120826;
+    border: 1px solid #c084fc;
+    cursor: pointer;
+    display: block;
+  }
+  .controls {
+    margin-top: 15px;
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    width: 100%;
+    justify-content: space-between;
+  }
+  button {
+    background: #120826;
+    color: #f3e8ff;
+    border: 1px solid #c084fc;
+    padding: 8px 16px;
+    font-family: monospace;
+    cursor: pointer;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  button:hover {
+    background: #c084fc;
+    color: #120826;
+  }
+  .status {
+    font-size: 0.8rem;
+    color: #d8b4fe;
+  }
+</style>
+</head>
+<body>
+<div id='container'>
+  <h1>PRISMATIC NODE CIRCUIT ALIGNMENT</h1>
+  <div class='subtitle'>Laser Refraction & Node Synchronization Grid</div>
+  <canvas id='gameCanvas' width='480' height='480'></canvas>
+  <div class='controls'>
+    <div class='status' id='statusText'>Click prisms to rotate. Power all nodes!</div>
+    <button id='restartBtn'>RESTART</button>
+  </div>
+</div>
+
+<script>
+  function rotateMirror(currentAngle) {
+    return (currentAngle + 90) % 360;
+  }
+
+  function advanceBeam(beam, gridWidth, gridHeight, mirrors, absorbers) {
+    const nextX = beam.x + beam.dx;
+    const nextY = beam.y + beam.dy;
+    
+    if (nextX < 0 || nextX >= gridWidth || nextY < 0 || nextY >= gridHeight) {
+      return Object.assign({}, beam, { active: false, reason: 'out_of_bounds' });
+    }
+    
+    const hitAbsorber = absorbers.some(function(a) { return a.x === nextX && a.y === nextY; });
+    if (hitAbsorber) {
+      return Object.assign({}, beam, { x: nextX, y: nextY, active: false, reason: 'absorbed' });
+    }
+    
+    const mirror = mirrors.find(function(m) { return m.x === nextX && m.y === nextY; });
+    if (mirror) {
+      let newDx = beam.dx;
+      let newDy = beam.dy;
+      if (mirror.angle === 0) {
+        if (beam.dx === 1) { newDx = 0; newDy = -1; }
+        else if (beam.dx === -1) { newDx = 0; newDy = 1; }
+        else if (beam.dy === 1) { newDx = -1; newDy = 0; }
+        else if (beam.dy === -1) { newDx = 1; newDy = 0; }
+      } else {
+        if (beam.dx === 1) { newDx = 0; newDy = 1; }
+        else if (beam.dx === -1) { newDx = 0; newDy = -1; }
+        else if (beam.dy === 1) { newDx = 1; newDy = 0; }
+        else if (beam.dy === -1) { newDx = -1; newDy = 0; }
+      }
+      return Object.assign({}, beam, { x: nextX, y: nextY, dx: newDx, dy: newDy, active: true });
+    }
+    
+    return Object.assign({}, beam, { x: nextX, y: nextY, active: true });
+  }
+
+  function checkWinCondition(activatedTargets, totalTargets) {
+    return activatedTargets >= totalTargets;
+  }
+
+  var canvas = document.getElementById('gameCanvas');
+  var ctx = canvas.getContext('2d');
+  var statusText = document.getElementById('statusText');
+  var restartBtn = document.getElementById('restartBtn');
+
+  var GRID_SIZE = 8;
+  var CELL_SIZE = 60;
+
+  var mirrors = [
+    { x: 3, y: 1, angle: 0 },
+    { x: 3, y: 4, angle: 90 },
+    { x: 6, y: 4, angle: 0 },
+    { x: 1, y: 6, angle: 90 }
+  ];
+
+  var absorbers = [
+    { x: 2, y: 2 },
+    { x: 5, y: 1 }
+  ];
+
+  var targets = [
+    { x: 6, y: 1, active: false },
+    { x: 6, y: 6, active: false },
+    { x: 1, y: 4, active: false }
+  ];
+
+  var source = { x: 0, y: 1, dx: 1, dy: 0 };
+
+  function resetGame() {
+    mirrors = [
+      { x: 3, y: 1, angle: 0 },
+      { x: 3, y: 4, angle: 90 },
+      { x: 6, y: 4, angle: 0 },
+      { x: 1, y: 6, angle: 90 }
+    ];
+    targets.forEach(function(t) { t.active = false; });
+    statusText.innerText = 'Click prisms to rotate. Power all nodes!';
+    draw();
+  }
+
+  canvas.addEventListener('click', function(e) {
+    var rect = canvas.getBoundingClientRect();
+    var clickX = Math.floor((e.clientX - rect.left) / CELL_SIZE);
+    var clickY = Math.floor((e.clientY - rect.top) / CELL_SIZE);
+
+    var mirror = mirrors.find(function(m) { return m.x === clickX && m.y === clickY; });
+    if (mirror) {
+      mirror.angle = rotateMirror(mirror.angle);
+      draw();
+    }
+  });
+
+  restartBtn.addEventListener('click', resetGame);
+
+  function simulateBeams() {
+    targets.forEach(function(t) { t.active = false; });
+    var currentBeam = { x: source.x, y: source.y, dx: source.dx, dy: source.dy, active: true };
+    var steps = 0;
+    var path = [{ x: currentBeam.x, y: currentBeam.y }];
+
+    while (currentBeam.active && steps < 100) {
+      currentBeam = advanceBeam(currentBeam, GRID_SIZE, GRID_SIZE, mirrors, absorbers);
+      if (currentBeam.active) {
+        path.push({ x: currentBeam.x, y: currentBeam.y });
+        var t = targets.find(function(target) { return target.x === currentBeam.x && target.y === currentBeam.y; });
+        if (t) {
+          t.active = true;
+        }
+      }
+      steps++;
+    }
+    return path;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#120826';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = '#2b1b4e';
+    ctx.lineWidth = 1;
+    for (var i = 0; i <= GRID_SIZE; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * CELL_SIZE, 0);
+      ctx.lineTo(i * CELL_SIZE, canvas.height);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, i * CELL_SIZE);
+      ctx.lineTo(canvas.width, i * CELL_SIZE);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#c084fc';
+    ctx.font = '10px monospace';
+    for (var x = 0; x < GRID_SIZE; x++) {
+      ctx.fillText(x, x * CELL_SIZE + 5, 12);
+    }
+    for (var y = 0; y < GRID_SIZE; y++) {
+      ctx.fillText(String.fromCharCode(65 + y), 5, y * CELL_SIZE + 15);
+    }
+
+    var beamPath = simulateBeams();
+
+    ctx.strokeStyle = '#d8b4fe';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (beamPath.length > 0) {
+      ctx.moveTo(beamPath[0].x * CELL_SIZE + CELL_SIZE / 2, beamPath[0].y * CELL_SIZE + CELL_SIZE / 2);
+      for (var j = 1; j < beamPath.length; j++) {
+        ctx.lineTo(beamPath[j].x * CELL_SIZE + CELL_SIZE / 2, beamPath[j].y * CELL_SIZE + CELL_SIZE / 2);
+      }
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#f3e8ff';
+    ctx.fillRect(source.x * CELL_SIZE + 15, source.y * CELL_SIZE + 15, 30, 30);
+    ctx.fillStyle = '#120826';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('EM', source.x * CELL_SIZE + 20, source.y * CELL_SIZE + 33);
+
+    absorbers.forEach(function(abs) {
+      ctx.fillStyle = '#3b1c32';
+      ctx.fillRect(abs.x * CELL_SIZE + 10, abs.y * CELL_SIZE + 10, 40, 40);
+      ctx.strokeStyle = '#f43f5e';
+      ctx.strokeRect(abs.x * CELL_SIZE + 10, abs.y * CELL_SIZE + 10, 40, 40);
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillText('SINK', abs.x * CELL_SIZE + 15, abs.y * CELL_SIZE + 35);
+    });
+
+    targets.forEach(function(t) {
+      ctx.fillStyle = t.active ? '#34d399' : '#2e1065';
+      ctx.fillRect(t.x * CELL_SIZE + 10, t.y * CELL_SIZE + 10, 40, 40);
+      ctx.strokeStyle = '#f3e8ff';
+      ctx.lineWidth = t.active ? 2 : 1;
+      ctx.strokeRect(t.x * CELL_SIZE + 10, t.y * CELL_SIZE + 10, 40, 40);
+      ctx.fillStyle = '#f3e8ff';
+      ctx.fillText('NODE', t.x * CELL_SIZE + 14, t.y * CELL_SIZE + 35);
+    });
+
+    mirrors.forEach(function(m) {
+      var cx = m.x * CELL_SIZE + CELL_SIZE / 2;
+      var cy = m.y * CELL_SIZE + CELL_SIZE / 2;
+      ctx.fillStyle = '#2e1065';
+      ctx.fillRect(m.x * CELL_SIZE + 8, m.y * CELL_SIZE + 8, 44, 44);
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(m.x * CELL_SIZE + 8, m.y * CELL_SIZE + 8, 44, 44);
+
+      ctx.strokeStyle = '#f3e8ff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (m.angle === 0) {
+        ctx.moveTo(cx - 16, cy + 16);
+        ctx.lineTo(cx + 16, cy - 16);
+      } else {
+        ctx.moveTo(cx - 16, cy - 16);
+        ctx.lineTo(cx + 16, cy + 16);
+      }
+      ctx.stroke();
+    });
+
+    var activeCount = targets.filter(function(t) { return t.active; }).length;
+    if (checkWinCondition(activeCount, targets.length)) {
+      statusText.innerText = 'STATUS: ALL NODES SYNCHRONIZED SUCCESSFULLY!';
+    } else {
+      statusText.innerText = 'Synchronized Nodes: ' + activeCount + ' / ' + targets.length;
+    }
+  }
+
+  draw();
+</script>
+</body>
+</html>
