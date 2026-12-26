@@ -1,0 +1,1 @@
+export function calculateFaultDisplacement(currentX, faultX, maxDisplacement, falloff) { const dist = Math.abs(currentX - faultX); if (dist > falloff * 3) return 0; return maxDisplacement * Math.exp(-(dist * dist) / (2 * falloff * falloff)); } export function updateLithicPosition(lithic, shearVelocity) { return { x: lithic.x + shearVelocity * lithic.mass, y: lithic.y }; }
