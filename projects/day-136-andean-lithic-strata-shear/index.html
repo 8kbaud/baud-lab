@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Andean Lithic Strata Shear</title><style>body { margin: 0; background: #e5e5e0; color: #0f0f0f; font-family: Helvetica, Arial, sans-serif; overflow: hidden; display: flex; flex-direction: column; height: 100vh; } header { padding: 16px 24px; border-bottom: 2px solid #0f0f0f; display: flex; justify-content: space-between; align-items: baseline; } h1 { font-size: 1.25rem; font-weight: 900; margin: 0; letter-spacing: -0.03em; text-transform: uppercase; } span.meta { font-size: 0.85rem; font-family: monospace; } main { flex: 1; position: relative; cursor: crosshair; } canvas { display: block; width: 100%; height: 100%; }</style></head><body><header><h1>Andean Lithic Strata Shear</h1><span class="meta">DAY 136 · BRUTALIST NEWSPRINT EXHIBIT</span></header><main><canvas id="view"></canvas></main><script>
+function calculateFaultDisplacement(currentX, faultX, maxDisplacement, falloff) {
+  var dist = Math.abs(currentX - faultX);
+  if (dist > falloff * 3) return 0;
+  return maxDisplacement * Math.exp(-(dist * dist) / (2 * falloff * falloff));
+}
+function updateLithicPosition(lithic, shearVelocity) {
+  return { x: lithic.x + shearVelocity * lithic.mass, y: lithic.y };
+}
+var canvas = document.getElementById('view');
+var ctx = canvas.getContext('2d');
+var width, height;
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight - 60;
+}
+window.addEventListener('resize', resize);
+resize();
+var strata = [];
+var lithics = [];
+for(var i=0; i<8; i++) {
+  strata.push({ y: (i + 1) * (height / 9), offset: 0, roughness: Math.random() * 20 - 10 });
+}
+for(var i=0; i<12; i++) {
+  lithics.push({ x: Math.random() * width, y: Math.random() * height, mass: 0.5 + Math.random() * 1.5, size: 8 + Math.random() * 14 });
+}
+var isDragging = false;
+var startX = 0, currentX = 0;
+canvas.addEventListener('pointerdown', function(e) {
+  isDragging = true;
+  startX = e.clientX;
+  currentX = e.clientX;
+});
+canvas.addEventListener('pointermove', function(e) {
+  if (!isDragging) return;
+  var dx = e.clientX - currentX;
+  currentX = e.clientX;
+  strata.forEach(function(s) {
+    s.offset += calculateFaultDisplacement(s.y, e.clientY, dx * 0.5, 80);
+  });
+  lithics.forEach(function(l) {
+    var disp = calculateFaultDisplacement(l.y, e.clientY, dx * 0.4, 80);
+    l.x = updateLithicPosition(l, disp).x;
+  });
+});
+window.addEventListener('pointerup', function() { isDragging = false; });
+function loop() {
+  ctx.fillStyle = '#e5e5e0';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = '#0f0f0f';
+  ctx.lineWidth = 2;
+  strata.forEach(function(s, idx) {
+    ctx.beginPath();
+    ctx.moveTo(0, s.y);
+    for(var x=0; x<width; x+=30) {
+      var localOffset = calculateFaultDisplacement(x, currentX, s.offset, 120);
+      ctx.lineTo(x, s.y + localOffset + Math.sin(x*0.05 + idx)*4);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#0f0f0f';
+    ctx.font = '10px monospace';
+    ctx.fillText('STRATA_0' + idx + ' // ANDES_EXPEDITION_1978', 24, s.y - 6);
+  });
+  lithics.forEach(function(l) {
+    ctx.fillStyle = '#0f0f0f';
+    ctx.fillRect(l.x - l.size/2, l.y - l.size/2, l.size, l.size);
+    ctx.fillStyle = '#ff3b00';
+    ctx.fillRect(l.x - l.size/4, l.y - l.size/4, l.size/2, l.size/2);
+  });
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>
