@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { calculatePipeFrequency, calculateWindPressure, getHarmonics } from './app.mjs';
+const f1 = calculatePipeFrequency(440, 1.0, 1.0, 0);
+assert.strictEqual(f1, 440);
+const f2 = calculatePipeFrequency(440, 1.21, 2.0, 0);
+assert.strictEqual(f2, 440 * 2 * 1.1);
+const p1 = calculateWindPressure(0.5, 1.0);
+assert.ok(p1 > 1.0);
+const h = getHarmonics(220, 'quint');
+assert.strictEqual(h.length, 3);
+assert.strictEqual(h[1].freq, 220 * 3);
+console.log('PASS: all organ mechanics verified successfully');
