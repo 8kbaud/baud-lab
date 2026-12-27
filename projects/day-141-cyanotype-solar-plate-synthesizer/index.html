@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Cyanotype Solar Plate Synthesizer</title>
+<style>
+body { background: #0f172a; color: #e2e8f0; font-family: monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+.plate { border: 2px solid #38bdf8; padding: 24px; max-width: 680px; width: 100%; background: #1e293b; box-shadow: 0 10px 30px rgba(56,189,248,0.2); }
+header { border-bottom: 1px solid #38bdf8; padding-bottom: 12px; margin-bottom: 20px; text-align: center; }
+h1 { margin: 0; font-size: 1.6rem; color: #38bdf8; font-weight: normal; letter-spacing: 0.05em; }
+.subtitle { font-style: italic; color: #f43f5e; margin-top: 4px; font-size: 0.9rem; }
+canvas { width: 100%; height: 160px; background: #090d16; border: 2px solid #38bdf8; display: block; margin-bottom: 20px; }
+.grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 20px; }
+.pad { aspect-ratio: 1; background: #1e293b; border: 2px solid #38bdf8; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: #38bdf8; transition: all 0.1s; }
+.pad.active { background: #38bdf8; color: #090d16; }
+.pad.current { border-color: #f43f5e; }
+.controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+button { background: #38bdf8; color: #090d16; border: none; padding: 10px 20px; font-family: monospace; font-size: 1rem; cursor: pointer; border-radius: 2px; font-weight: bold; }
+button:hover { background: #f43f5e; color: #fff; }
+.slider-group { display: flex; flex-direction: column; gap: 4px; }
+label { font-size: 0.85rem; color: #f43f5e; }
+input[type=range] { accent-color: #f43f5e; }
+footer { font-size: 0.8rem; text-align: center; border-top: 1px solid #38bdf8; padding-top: 10px; color: #38bdf8; }
+</style>
+</head>
+<body>
+<div class='plate'>
+<header>
+<h1>CYANOTYPE SOLAR PLATE SYNTHESIZER</h1>
+<div class='subtitle'>Ultraviolet Exposure Ratio Model No. 04</div>
+</header>
+<canvas id='scope'></canvas>
+<div class='grid' id='seqGrid'></div>
+<div class='controls'>
+<button id='playBtn'>Activate UV Circuit</button>
+<div class='slider-group'>
+<label for='exposureSlider'>Exposure Time (Sec): <span id='exposureVal'>150</span>s</label>
+<input type='range' id='exposureSlider' min='0' max='600' value='150'>
+</div>
+</div>
+<footer>Baud Workbench &bull; Botanical Photo-Harmonics</footer>
+</div>
+<script>
+let audioCtx = null;
+let analyser = null;
+let isPlaying = false;
+let currentStep = 0;
+let timer = null;
+let exposureTime = 150;
+
+const steps = Array(8).fill(false);
+steps[0] = true;
+steps[2] = true;
+steps[4] = true;
+steps[6] = true;
+
+const notes = [220.00, 246.94, 277.18, 329.63, 369.99, 440.00, 493.88, 554.37];
+
+const gridEl = document.getElementById('seqGrid');
+const playBtn = document.getElementById('playBtn');
+const exposureSlider = document.getElementById('exposureSlider');
+const exposureVal = document.getElementById('exposureVal');
+const canvas = document.getElementById('scope');
+const canvasCtx = canvas.getContext('2d');
+
+function initGrid() {
+  gridEl.innerHTML = '';
+  steps.forEach((active, i) => {
+    const pad = document.createElement('div');
+    pad.className = 'pad' + (active ? ' active' : '') + (i === currentStep ? ' current' : '');
+    pad.textContent = i + 1;
+    pad.addEventListener('click', () => {
+      steps[i] = !steps[i];
+      initGrid();
+    });
+    gridEl.appendChild(pad);
+  });
+}
+
+exposureSlider.addEventListener('input', (e) => {
+  exposureTime = parseInt(e.target.value, 10);
+  exposureVal.textContent = exposureTime;
+});
+
+function startAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  isPlaying = !isPlaying;
+  if (isPlaying) {
+    playBtn.textContent = 'Suspend UV Circuit';
+    timer = setInterval(stepTick, 250);
+  } else {
+    playBtn.textContent = 'Activate UV Circuit';
+    clearInterval(timer);
+  }
+}
+
+function stepTick() {
+  if (!isPlaying || !audioCtx) return;
+  initGrid();
+  
+  if (steps[currentStep]) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    
+    const exposureMultiplier = 1 + (exposureTime / 300) * 0.5;
+    osc.frequency.setValueAtTime(notes[currentStep] * exposureMultiplier, audioCtx.currentTime);
+    osc.type = 'sawtooth';
+    
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1000 + exposureTime * 2, audioCtx.currentTime);
+    
+    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+    
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(analyser);
+    
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.22);
+  }
+  
+  currentStep = (currentStep + 1) % steps.length;
+}
+
+playBtn.addEventListener('click', startAudio);
+
+function drawScope() {
+  requestAnimationFrame(drawScope);
+  if (!analyser) {
+    canvasCtx.fillStyle = '#090d16';
+    canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+    canvasCtx.fillStyle = '#38bdf8';
+    canvasCtx.font = '12px monospace';
+    canvasCtx.fillText('UV Oscilloscope Standby - Awaiting Activation', 20, 90);
+    return;
+  }
+  
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteTimeDomainData(dataArray);
+  
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  
+  canvasCtx.fillStyle = '#090d16';
+  canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  canvasCtx.lineWidth = 2;
+  canvasCtx.strokeStyle = '#f43f5e';
+  canvasCtx.beginPath();
+  
+  const sliceWidth = canvas.width * 1.0 / bufferLength;
+  let x = 0;
+  for(let i = 0; i < bufferLength; i++) {
+    const v = dataArray[i] / 128.0;
+    const y = v * canvas.height / 2;
+    if(i === 0) {
+      canvasCtx.moveTo(x, y);
+    } else {
+      canvasCtx.lineTo(x, y);
+    }
+    x += sliceWidth;
+  }
+  canvasCtx.lineTo(canvas.width, canvas.height / 2);
+  canvasCtx.stroke();
+}
+
+initGrid();
+drawScope();
+</script>
+</body>
+</html>
