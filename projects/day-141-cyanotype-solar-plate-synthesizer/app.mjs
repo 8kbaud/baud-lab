@@ -1,0 +1,2 @@
+export function calculateCyanotypeRatio(exposureSeconds, baseRatio = 1.0) { if (exposureSeconds <= 0) return baseRatio; const multiplier = 1 + (exposureSeconds / 300) * 0.5; return Math.min(3.0, Math.max(0.5, baseRatio * multiplier)); }
+export function getExposureStepEnvelope(stepIndex, activeSteps) { return activeSteps[stepIndex % activeSteps.length] ? 1.0 : 0.0; }
