@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aura Resonant Acoustic Generator</title>
+<style>
+  :root {
+    --bg: #121214;
+    --text: #e4e4e7;
+    --accent: #10b981;
+    --yellow: #f59e0b;
+    --border: #27272a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Courier New', Courier, monospace;
+    padding: 20px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  header {
+    border-bottom: 4px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  h1 { font-size: 1.8rem; font-weight: 900; letter-spacing: -1px; text-transform: uppercase; }
+  .subtitle { font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+  .grid-container {
+    border: 3px solid var(--border);
+    background: #18181b;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 160px;
+    background: #09090b;
+    border: 2px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .control-group {
+    border: 2px solid var(--border);
+    padding: 10px;
+    background: #202024;
+  }
+  .control-group label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .control-group select,
+  .control-group input {
+    width: 100%;
+    padding: 6px;
+    font-family: monospace;
+    border: 1px solid var(--border);
+    background: #121214;
+    color: #fff;
+  }
+  .sequencer-grid {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 4px;
+    margin-bottom: 20px;
+  }
+  .step-btn {
+    aspect-ratio: 1;
+    background: #27272a;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .step-btn.active {
+    background: var(--accent);
+  }
+  .step-btn.current {
+    border-color: var(--yellow);
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+  }
+  button.action-btn {
+    background: var(--border);
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    font-family: monospace;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  button.action-btn:hover {
+    background: var(--accent);
+    color: #000;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Aura Resonant Acoustic Generator</h1>
+      <div class="subtitle">Harmonic Matrix Series &bull; Node 42</div>
+    </div>
+    <div style="font-size: 0.8rem; font-weight: bold;">BAUD LABS</div>
+  </header>
+
+  <div class="grid-container">
+    <canvas id="oscilloscope"></canvas>
+    
+    <div class="controls">
+      <div class="control-group">
+        <label>Master Tempo (<span id="tempoVal">120</span> BPM)</label>
+        <input type="range" id="tempoRange" min="60" max="180" value="120">
+      </div>
+      <div class="control-group">
+        <label>Waveform Crate</label>
+        <select id="waveSelect">
+          <option value="sine">Sine Resonance</option>
+          <option value="triangle">Triangle Strata</option>
+          <option value="sawtooth">Sawtooth Pulse</option>
+          <option value="square">Square Core</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Filter Cutoff (<span id="cutVal">1200</span> Hz)</label>
+        <input type="range" id="cutRange" min="200" max="5000" value="1200">
+      </div>
+    </div>
+
+    <div class="sequencer-grid" id="seqGrid"></div>
+
+    <div class="actions">
+      <button class="action-btn" id="startBtn">Initialize Audio Engine</button>
+      <button class="action-btn" id="clearBtn">Clear Matrix</button>
+    </div>
+  </div>
+
+  <script>
+    function createMatrixState() {
+      return {
+        tempo: 120,
+        currentStep: -1,
+        steps: [true, false, false, true, false, false, true, false, true, false, false, false, true, false, false, false],
+        frequencies: [220.0, 246.94, 277.18, 293.66, 329.63, 369.99, 415.30, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99, 830.61, 880.0, 987.77]
+      };
+    }
+
+    function stepNextMatrix(state) {
+      state.currentStep = (state.currentStep + 1) % state.steps.length;
+      if (state.steps[state.currentStep]) {
+        return state.frequencies[state.currentStep];
+      }
+      return 0;
+    }
+
+    const state = createMatrixState();
+    let audioCtx = null;
+    let analyser = null;
+    let masterGain = null;
+    let filterNode = null;
+    let timerId = null;
+
+    const seqGridEl = document.getElementById('seqGrid');
+    const startBtn = document.getElementById('startBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const tempoRange = document.getElementById('tempoRange');
+    const tempoVal = document.getElementById('tempoVal');
+    const waveSelect = document.getElementById('waveSelect');
+    const cutRange = document.getElementById('cutRange');
+    const cutVal = document.getElementById('cutVal');
+    const canvas = document.getElementById('oscilloscope');
+    const canvasCtx = canvas.getContext('2d');
+
+    function buildGrid() {
+      seqGridEl.innerHTML = '';
+      for (let i = 0; i < 16; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'step-btn' + (state.steps[i] ? ' active' : '');
+        btn.dataset.index = i;
+        btn.addEventListener('click', function() {
+          state.steps[i] = !state.steps[i];
+          btn.className = 'step-btn' + (state.steps[i] ? ' active' : '');
+        });
+        seqGridEl.appendChild(btn);
+      }
+    }
+
+    function initAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.25;
+
+      filterNode = audioCtx.createBiquadFilter();
+      filterNode.type = 'lowpass';
+      filterNode.frequency.value = parseFloat(cutRange.value);
+      filterNode.Q.value = 4.0;
+
+      filterNode.connect(masterGain);
+      masterGain.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      startTimer();
+    }
+
+    function playNote(freq) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      
+      osc.type = waveSelect.value;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      
+      env.gain.setValueAtTime(0, audioCtx.currentTime);
+      env.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+
+      osc.connect(env);
+      env.connect(filterNode);
+
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.3);
+    }
+
+    function tick() {
+      const activeFreq = stepNextMatrix(state);
+      const buttons = seqGridEl.children;
+      for (let i = 0; i < buttons.length; i++) {
+        buttons[i].classList.toggle('current', i === state.currentStep);
+      }
+      if (activeFreq > 0) {
+        playNote(activeFreq);
+      }
+    }
+
+    function startTimer() {
+      if (timerId) clearInterval(timerId);
+      const interval = (60 / state.tempo / 4) * 1000;
+      timerId = setInterval(tick, interval);
+    }
+
+    tempoRange.addEventListener('input', function(e) {
+      state.tempo = parseInt(e.target.value, 10);
+      tempoVal.textContent = state.tempo;
+      if (audioCtx) startTimer();
+    });
+
+    cutRange.addEventListener('input', function(e) {
+      const val = parseFloat(e.target.value);
+      cutVal.textContent = val;
+      if (filterNode && audioCtx) {
+        filterNode.frequency.setValueAtTime(val, audioCtx.currentTime);
+      }
+    });
+
+    clearBtn.addEventListener('click', function() {
+      for (let i = 0; i < state.steps.length; i++) {
+        state.steps[i] = false;
+      }
+      buildGrid();
+    });
+
+    startBtn.addEventListener('click', function() {
+      initAudio();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      startBtn.textContent = 'Audio Engine Active';
+      startBtn.style.background = '#10b981';
+      startBtn.style.color = '#000';
+    });
+
+    function drawVisualizer() {
+      requestAnimationFrame(drawVisualizer);
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+
+      canvasCtx.fillStyle = '#09090b';
+      canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (!analyser) {
+        canvasCtx.fillStyle = '#f59e0b';
+        canvasCtx.font = '12px monospace';
+        canvasCtx.fillText('READY: CLICK INITIALIZE AUDIO ENGINE', 20, 40);
+        canvasCtx.strokeStyle = '#27272a';
+        canvasCtx.beginPath();
+        canvasCtx.moveTo(0, canvas.height / 2);
+        canvasCtx.lineTo(canvas.width, canvas.height / 2);
+        canvasCtx.stroke();
+        return;
+      }
+
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      analyser.getByteTimeDomainData(dataArray);
+
+      canvasCtx.lineWidth = 2;
+      canvasCtx.strokeStyle = '#10b981';
+      canvasCtx.beginPath();
+
+      const sliceWidth = canvas.width / bufferLength;
+      let x = 0;
+
+      for (let i = 0; i < bufferLength; i++) {
+        const v = dataArray[i] / 128.0;
+        const y = (v * canvas.height) / 2;
+
+        if (i === 0) {
+          canvasCtx.moveTo(x, y);
+        } else {
+          canvasCtx.lineTo(x, y);
+        }
+        x += sliceWidth;
+      }
+
+      canvasCtx.lineTo(canvas.width, canvas.height / 2);
+      canvasCtx.stroke();
+    }
+
+    buildGrid();
+    drawVisualizer();
+  </script>
+</body>
+</html>
