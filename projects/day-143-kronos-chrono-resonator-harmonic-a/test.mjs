@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { tuneFrequency, calculateWaveStep, checkResonance, updateHarmonics } from './app.mjs';
+assert.equal(tuneFrequency(100, 50), 150);
+assert.equal(tuneFrequency(980, 50), 30);
+const step = calculateWaveStep(200, 200, 0, 10);
+assert.equal(Math.round(step.x), 210);
+assert.equal(Math.round(step.y), 200);
+assert.equal(checkResonance(50, 50, 50, 50, 10), true);
+assert.equal(checkResonance(100, 100, 50, 50, 10), false);
+assert.equal(updateHarmonics(200, 25), 225);
+console.log('PASS: all app logic tests passed successfully.');
