@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Git Bundle Decentralizer</title>
+  <style>
+    body {
+      background-color: #1c1613;
+      color: #f3ead8;
+      font-family: 'Courier New', monospace;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      color: #d4a34a;
+      margin: 5px 0;
+      font-size: 1.5rem;
+      letter-spacing: 2px;
+    }
+    p.subtitle {
+      color: #bfa888;
+      font-size: 0.85rem;
+      margin-bottom: 15px;
+    }
+    .workbench {
+      background: #251d18;
+      border: 3px solid #d4a34a;
+      border-radius: 8px;
+      padding: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 20px rgba(0,0,0,0.5);
+      max-width: 800px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    canvas {
+      background: #15100d;
+      border: 2px solid #8c6d33;
+      display: block;
+      width: 100%;
+      height: 400px;
+      cursor: crosshair;
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 15px;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    button {
+      background: #d4a34a;
+      color: #1c1613;
+      border: none;
+      padding: 8px 16px;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+    }
+    button:hover {
+      background: #e6b85c;
+    }
+    .stats {
+      font-size: 0.9rem;
+      color: #f3ead8;
+    }
+  </style>
+</head>
+<body>
+  <h1>GIT BUNDLE DECENTRALIZER</h1>
+  <p class='subtitle'>Analog Walnut &amp; Brushed Brass Exhibition Workbench · Day 150</p>
+  
+  <div class='workbench'>
+    <canvas id='simCanvas'></canvas>
+    <div class='controls'>
+      <div class='stats' id='statDisplay'>Nodes: 0 | Shards: 0 | Gravity: 0.00</div>
+      <div>
+        <button id='spawnBtn'>Forge Bundle</button>
+        <button id='clearBtn'>Purge Mesh</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const statDisplay = document.getElementById('statDisplay');
+    const spawnBtn = document.getElementById('spawnBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    function resizeCanvas() {
+      canvas.width = canvas.parentElement.clientWidth - 30;
+      canvas.height = 400;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let nodes = [];
+    let draggedNode = null;
+
+    function calculateBundleGravityLocal(nodeCount, factor) {
+      if (nodeCount <= 0) return 0;
+      return Number((42.5 * nodeCount * (1 + factor)).toFixed(2));
+    }
+
+    function spawnNode(x, y) {
+      nodes.push({
+        x: x || Math.random() * (canvas.width - 100) + 50,
+        y: y || Math.random() * (canvas.height - 100) + 50,
+        vx: (Math.random() - 0.5) * 1.5,
+        vy: (Math.random() - 0.5) * 1.5,
+        radius: 20 + Math.random() * 15,
+        id: 'bundle-' + Math.floor(Math.random() * 9000 + 1000),
+        decentralized: Math.random() > 0.5
+      });
+    }
+
+    for (let i = 0; i < 5; i++) {
+      spawnNode();
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      draggedNode = nodes.find(n => Math.hypot(n.x - mx, n.y - my) < n.radius);
+      if (!draggedNode) {
+        spawnNode(mx, my);
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!draggedNode) return;
+      const rect = canvas.getBoundingClientRect();
+      draggedNode.x = e.clientX - rect.left;
+      draggedNode.y = e.clientY - rect.top;
+    });
+
+    window.addEventListener('mouseup', () => {
+      draggedNode = null;
+    });
+
+    spawnBtn.addEventListener('click', () => {
+      spawnNode();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      nodes = [];
+    });
+
+    function update() {
+      ctx.fillStyle = '#15100d';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw brass grid lines
+      ctx.strokeStyle = 'rgba(212, 163, 74, 0.08)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      // Draw mesh links
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dist = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+          if (dist < 150) {
+            ctx.strokeStyle = 'rgba(212, 163, 74, ' + (1 - dist / 150) * 0.5 + ')';
+            ctx.beginPath();
+            ctx.moveTo(nodes[i].x, nodes[i].y);
+            ctx.lineTo(nodes[j].x, nodes[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Update and draw nodes
+      let totalDecentralized = 0;
+      nodes.forEach(n => {
+        if (n !== draggedNode) {
+          n.x += n.vx;
+          n.y += n.vy;
+          if (n.x < n.radius || n.x > canvas.width - n.radius) n.vx *= -1;
+          if (n.y < n.radius || n.y > canvas.height - n.radius) n.vy *= -1;
+        }
+
+        if (n.decentralized) totalDecentralized++;
+
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+        ctx.fillStyle = n.decentralized ? '#2b2118' : '#3d3024';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#d4a34a';
+        ctx.stroke();
+
+        ctx.fillStyle = '#f3ead8';
+        ctx.font = '10px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(n.id, n.x, n.y + 3);
+      });
+
+      const gravity = calculateBundleGravityLocal(nodes.length, 0.4);
+      statDisplay.innerText = 'Nodes: ' + nodes.length + ' | Decentralized: ' + totalDecentralized + ' | Gravity: ' + gravity;
+
+      requestAnimationFrame(update);
+    }
+
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
