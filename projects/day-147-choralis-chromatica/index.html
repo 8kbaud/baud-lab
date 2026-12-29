@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Choralis Chromatica</title>
+<style>
+body {
+  background-color: #e5e5e0;
+  color: #0f0f0f;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+header {
+  width: 100%;
+  max-width: 800px;
+  border-bottom: 4px solid #0f0f0f;
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+h1 {
+  font-size: 2rem;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: -1px;
+}
+.accent {
+  color: #ff3b00;
+  font-weight: bold;
+}
+#game-container {
+  position: relative;
+  border: 4px solid #0f0f0f;
+  background-color: #f4f4f0;
+  box-shadow: 8px 8px 0px #0f0f0f;
+}
+canvas {
+  display: block;
+  cursor: crosshair;
+}
+.ui-panel {
+  width: 100%;
+  max-width: 800px;
+  margin-top: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+button {
+  background-color: #0f0f0f;
+  color: #e5e5e0;
+  border: none;
+  padding: 10px 20px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+button:hover {
+  background-color: #ff3b00;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Choralis <span class='accent'>Chromatica</span></h1>
+  <div>OP. 67 COUNTERPOINT</div>
+</header>
+
+<div id='game-container'>
+  <canvas id='gameCanvas' width='800' height='450'></canvas>
+</div>
+
+<div class='ui-panel'>
+  <div id='scoreDisplay'>SCORE: 0</div>
+  <div id='tensionDisplay'>TENSION: 0.0</div>
+  <button id='restartBtn'>Restart</button>
+</div>
+
+<script>
+function updateGameState(state, dt) {
+  let newTension = state.tension + dt * 0.8;
+  let gameOver = state.gameOver;
+  if (newTension >= 100) {
+    newTension = 100;
+    gameOver = true;
+  }
+  return {
+    ...state,
+    tension: newTension,
+    gameOver: gameOver
+  };
+}
+
+function checkResolution(state) {
+  let allResolved = true;
+  for (let node of state.nodes) {
+    let dist = Math.hypot(node.x - node.targetX, node.y - node.targetY);
+    if (dist > 30) {
+      allResolved = false;
+      break;
+    }
+  }
+  return allResolved;
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const tensionDisplay = document.getElementById('tensionDisplay');
+const restartBtn = document.getElementById('restartBtn');
+
+let state = {
+  score: 0,
+  tension: 10,
+  nodes: [
+    { id: 1, x: 150, y: 120, targetX: 200, targetY: 100, radius: 22, color: '#0f0f0f', active: true },
+    { id: 2, x: 300, y: 220, targetX: 400, targetY: 200, radius: 22, color: '#0f0f0f', active: true },
+    { id: 3, x: 450, y: 320, targetX: 600, targetY: 300, radius: 22, color: '#0f0f0f', active: true }
+  ],
+  gameOver: false,
+  won: false
+};
+
+let draggedNode = null;
+
+canvas.addEventListener('mousedown', function(e) {
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const mouseY = e.clientY - rect.top;
+  
+  for (let node of state.nodes) {
+    const dist = Math.hypot(node.x - mouseX, node.y - mouseY);
+    if (dist < node.radius + 5) {
+      draggedNode = node;
+      break;
+    }
+  }
+});
+
+canvas.addEventListener('mousemove', function(e) {
+  if (!draggedNode) return;
+  const rect = canvas.getBoundingClientRect();
+  draggedNode.x = Math.max(30, Math.min(canvas.width - 30, e.clientX - rect.left));
+  draggedNode.y = Math.max(30, Math.min(canvas.height - 30, e.clientY - rect.top));
+});
+
+window.addEventListener('mouseup', function() {
+  draggedNode = null;
+});
+
+restartBtn.addEventListener('click', function() {
+  state = {
+    score: 0,
+    tension: 10,
+    nodes: [
+      { id: 1, x: 150, y: 120, targetX: 200, targetY: 100, radius: 22, color: '#0f0f0f', active: true },
+      { id: 2, x: 300, y: 220, targetX: 400, targetY: 200, radius: 22, color: '#0f0f0f', active: true },
+      { id: 3, x: 450, y: 320, targetX: 600, targetY: 300, radius: 22, color: '#0f0f0f', active: true }
+    ],
+    gameOver: false,
+    won: false
+  };
+});
+
+function loop() {
+  if (!state.gameOver) {
+    state = updateGameState(state, 0.016);
+  }
+  
+  ctx.fillStyle = '#f4f4f0';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  ctx.strokeStyle = '#e0e0dc';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+  
+  ctx.strokeStyle = '#0f0f0f';
+  ctx.lineWidth = 2;
+  [100, 200, 300].forEach(y => {
+    ctx.beginPath();
+    ctx.moveTo(50, y);
+    ctx.lineTo(750, y);
+    ctx.stroke();
+  });
+  
+  state.nodes.forEach(node => {
+    ctx.strokeStyle = '#ff3b00';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(node.targetX, node.targetY, node.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  
+  state.nodes.forEach(node => {
+    ctx.fillStyle = node.color;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.fillStyle = '#e5e5e0';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('V' + node.id, node.x, node.y);
+  });
+  
+  if (checkResolution(state)) {
+    state.score += 100;
+    state.tension = Math.max(0, state.tension - 5);
+    state.nodes.forEach(n => {
+      n.targetX = 150 + Math.random() * 500;
+      n.targetY = 100 + Math.random() * 200;
+    });
+  }
+  
+  scoreDisplay.innerText = 'SCORE: ' + state.score;
+  tensionDisplay.innerText = 'TENSION: ' + state.tension.toFixed(1);
+  
+  if (state.gameOver) {
+    ctx.fillStyle = 'rgba(15, 15, 15, 0.85)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ff3b00';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('DISCORDANCE BREACH - GAME OVER', canvas.width / 2, canvas.height / 2);
+  }
+  
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
