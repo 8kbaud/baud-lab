@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Obsidian Crystal Resonance Synthesizer</title>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --text-light: #e2e8f0;
+    --accent-emerald: #10b981;
+    --crystal-border: #334155;
+    --active-glow: #34d399;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg-dark);
+    color: var(--text-light);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 20px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--crystal-border);
+    padding-bottom: 15px;
+    width: 100%;
+    max-width: 900px;
+  }
+  h1 {
+    font-size: 1.6rem;
+    letter-spacing: 2px;
+    color: var(--text-light);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  p.subtitle {
+    font-size: 0.9rem;
+    color: var(--accent-emerald);
+  }
+  .main-container {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .canvas-box {
+    border: 2px solid var(--accent-emerald);
+    background: rgba(15, 23, 42, 0.9);
+    position: relative;
+    width: 100%;
+    height: 160px;
+    box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .controls-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--crystal-border);
+    padding: 15px;
+    background: rgba(30, 41, 59, 0.5);
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  label {
+    font-size: 0.8rem;
+    color: var(--accent-emerald);
+    text-transform: uppercase;
+  }
+  input[type='range'] {
+    accent-color: var(--accent-emerald);
+    cursor: pointer;
+  }
+  button {
+    background: transparent;
+    color: var(--text-light);
+    border: 1px solid var(--accent-emerald);
+    padding: 8px 16px;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  button:hover {
+    background: var(--accent-emerald);
+    color: var(--bg-dark);
+    box-shadow: 0 0 10px var(--accent-emerald);
+  }
+  .sequencer-grid {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 6px;
+    border: 1px solid var(--crystal-border);
+    padding: 15px;
+    background: rgba(30, 41, 59, 0.3);
+  }
+  .step-pad {
+    aspect-ratio: 1;
+    background: rgba(51, 65, 85, 0.4);
+    border: 1px solid var(--crystal-border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    color: var(--text-light);
+    transition: background 0.1s, transform 0.1s;
+  }
+  .step-pad.active {
+    background: var(--accent-emerald);
+    color: var(--bg-dark);
+    font-weight: bold;
+    box-shadow: 0 0 8px var(--active-glow);
+  }
+  .step-pad.current {
+    border-color: #f59e0b;
+    box-shadow: 0 0 8px #f59e0b;
+  }
+  .row-label {
+    font-size: 0.8rem;
+    color: var(--accent-emerald);
+    margin-bottom: -10px;
+    letter-spacing: 1px;
+  }
+  footer {
+    margin-top: 25px;
+    font-size: 0.75rem;
+    color: var(--crystal-border);
+    text-align: center;
+    border-top: 1px solid var(--crystal-border);
+    padding-top: 15px;
+    width: 100%;
+    max-width: 900px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Obsidian Crystal Resonance Synthesizer</h1>
+    <p class='subtitle'>Crystalline Facet Step Sequencer & Harmonic Generator</p>
+  </header>
+
+  <div class='main-container'>
+    <div class='canvas-box'>
+      <canvas id='oscilloscope'></canvas>
+    </div>
+
+    <div class='controls-panel'>
+      <div class='control-group'>
+        <button id='playBtn'>Awaken Crystal</button>
+      </div>
+      <div class='control-group'>
+        <label for='tempoSlider'>Tempo: <span id='tempoVal'>120</span> BPM</label>
+        <input type='range' id='tempoSlider' min='60' max='180' value='120'>
+      </div>
+      <div class='control-group'>
+        <label for='cutoffSlider'>Resonance Cutoff: <span id='cutoffVal'>3000</span> Hz</label>
+        <input type='range' id='cutoffSlider' min='200' max='10000' value='3000'>
+      </div>
+      <div class='control-group'>
+        <label for='waveformSelect'>Facet Waveform</label>
+        <select id='waveformSelect' style='background:transparent; color:var(--text-light); border:1px solid var(--accent-emerald); padding:6px; font-family:inherit;'>
+          <option value='sine' style='background:#0f172a;'>Sine</option>
+          <option value='square' style='background:#0f172a;'>Square</option>
+          <option value='sawtooth' selected style='background:#0f172a;'>Sawtooth</option>
+          <option value='triangle' style='background:#0f172a;'>Triangle</option>
+        </select>
+      </div>
+    </div>
+
+    <div class='row-label'>Crystal Facet Tier 4 (High Resonance)</div>
+    <div class='sequencer-grid' id='row3'></div>
+    <div class='row-label'>Crystal Facet Tier 3 (Upper Mid)</div>
+    <div class='sequencer-grid' id='row2'></div>
+    <div class='row-label'>Crystal Facet Tier 2 (Lower Mid)</div>
+    <div class='sequencer-grid' id='row1'></div>
+    <div class='row-label'>Crystal Facet Tier 1 (Base Resonance)</div>
+    <div class='sequencer-grid' id='row0'></div>
+  </div>
+
+  <footer>
+    Crystalline Audio Labs · Obsidian Series
+  </footer>
+
+  <script>
+    const scale = [110.00, 123.47, 138.59, 146.83, 164.81, 185.00, 207.65, 220.00, 246.94, 277.18, 293.66, 329.63, 369.99, 415.30, 440.00, 493.88];
+    const rows = 4;
+    const cols = 16;
+    let gridData = [];
+    for (let r = 0; r < rows; r++) {
+      let row = [];
+      for (let c = 0; c < cols; c++) {
+        row.push({ active: (r + c) % 4 === 0 });
+      }
+      gridData.push(row);
+    }
+
+    let audioCtx = null;
+    let analyser = null;
+    let filterNode = null;
+    let isPlaying = false;
+    let currentStep = 0;
+    let timerId = null;
+    let tempo = 120;
+
+    const gridElements = [];
+    for (let r = 0; r < rows; r++) {
+      const container = document.getElementById('row' + r);
+      const rowEls = [];
+      for (let c = 0; c < cols; c++) {
+        const pad = document.createElement('div');
+        pad.className = 'step-pad' + (gridData[r][c].active ? ' active' : '');
+        pad.innerText = (c + 1);
+        pad.addEventListener('click', () => {
+          gridData[r][c].active = !gridData[r][c].active;
+          pad.className = 'step-pad' + (gridData[r][c].active ? ' active' : '');
+        });
+        container.appendChild(pad);
+        rowEls.push(pad);
+      }
+      gridElements.push(rowEls);
+    }
+
+    const playBtn = document.getElementById('playBtn');
+    const tempoSlider = document.getElementById('tempoSlider');
+    const tempoVal = document.getElementById('tempoVal');
+    const cutoffSlider = document.getElementById('cutoffSlider');
+    const cutoffVal = document.getElementById('cutoffVal');
+    const waveformSelect = document.getElementById('waveformSelect');
+
+    tempoSlider.addEventListener('input', (e) => {
+      tempo = parseInt(e.target.value);
+      tempoVal.innerText = tempo;
+      if (isPlaying) {
+        stopSequencer();
+        startSequencer();
+      }
+    });
+
+    cutoffSlider.addEventListener('input', (e) => {
+      cutoffVal.innerText = e.target.value;
+      if (filterNode && audioCtx) {
+        filterNode.frequency.setValueAtTime(parseFloat(e.target.value), audioCtx.currentTime);
+      }
+    });
+
+    playBtn.addEventListener('click', () => {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        filterNode = audioCtx.createBiquadFilter();
+        filterNode.type = 'lowpass';
+        filterNode.frequency.value = parseFloat(cutoffSlider.value);
+        filterNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        initCanvas();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      isPlaying = !isPlaying;
+      if (isPlaying) {
+        playBtn.innerText = 'Silence Crystal';
+        startSequencer();
+      } else {
+        playBtn.innerText = 'Awaken Crystal';
+        stopSequencer();
+      }
+    });
+
+    function playStep() {
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          gridElements[r][c].classList.remove('current');
+          if (c === currentStep && gridData[r][c].active) {
+            gridElements[r][c].classList.add('current');
+            triggerSynth(r, c);
+          } else if (c === currentStep) {
+            gridElements[r][c].classList.add('current');
+          }
+        }
+      }
+      currentStep = (currentStep + 1) % cols;
+    }
+
+    function startSequencer() {
+      const interval = (60 / tempo / 4) * 1000;
+      timerId = setInterval(playStep, interval);
+    }
+
+    function stopSequencer() {
+      clearInterval(timerId);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          gridElements[r][c].classList.remove('current');
+        }
+      }
+      currentStep = 0;
+    }
+
+    function triggerSynth(row, col) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      const base = scale[col];
+      osc.frequency.setValueAtTime(base * Math.pow(1.25, row), audioCtx.currentTime);
+      osc.type = waveformSelect.value;
+
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.12, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+
+      osc.connect(gain);
+      gain.connect(filterNode);
+
+      osc.start(now);
+      osc.stop(now + 0.35);
+    }
+
+    function initCanvas() {
+      const canvas = document.getElementById('oscilloscope');
+      const ctx = canvas.getContext('2d');
+      
+      function draw() {
+        requestAnimationFrame(draw);
+        const width = canvas.width = canvas.parentElement.clientWidth;
+        const height = canvas.height = canvas.parentElement.clientHeight;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.15)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < width; x += 40) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.stroke();
+        }
+        for (let y = 0; y < height; y += 40) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        }
+
+        if (!analyser) return;
+        const bufferLength = analyser.frequencyBinCount;
+        const dataArray = new Uint8Array(bufferLength);
+        analyser.getByteTimeDomainData(dataArray);
+
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        const sliceWidth = width / bufferLength;
+        let x = 0;
+        for (let i = 0; i < bufferLength; i++) {
+          const v = dataArray[i] / 128.0;
+          const y = (v * height) / 2;
+          if (i === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+          x += sliceWidth;
+        }
+        ctx.lineTo(width, height / 2);
+        ctx.stroke();
+      }
+      draw();
+    }
+
+    window.addEventListener('load', () => {
+      const canvas = document.getElementById('oscilloscope');
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#10b981';
+      ctx.font = '12px Segoe UI';
+      ctx.fillStyle = '#10b981';
+      ctx.fillText('Crystal Oscilloscope Standby - Click Awaken Crystal', 20, 30);
+    });
+  </script>
+</body>
+</html>
