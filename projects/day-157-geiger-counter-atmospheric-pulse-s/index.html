@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Geiger Counter Atmospheric Pulse Synthesizer</title>
+<style>
+body {
+  background-color: #0b100d;
+  color: #a3f3d1;
+  font-family: 'Courier New', Courier, monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.chassis {
+  background: linear-gradient(135deg, #111d16 0%, #0b100d 100%);
+  border: 4px solid #4ad48a;
+  border-radius: 8px;
+  padding: 24px;
+  max-width: 720px;
+  width: 100%;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.7), inset 0 2px 5px rgba(74, 212, 138, 0.3);
+}
+h1 {
+  margin-top: 0;
+  font-size: 20px;
+  color: #4ad48a;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-align: center;
+  border-bottom: 2px solid #4ad48a;
+  padding-bottom: 10px;
+}
+.panel-section {
+  margin-bottom: 20px;
+  border: 1px dashed #4ad48a;
+  padding: 15px;
+  border-radius: 4px;
+}
+.panel-title {
+  font-size: 13px;
+  color: #4ad48a;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 140px;
+  background: #050806;
+  border: 2px solid #4ad48a;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.pad {
+  background: #111d16;
+  border: 2px solid #4ad48a;
+  color: #4ad48a;
+  height: 55px;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+.pad.active {
+  background: #4ad48a;
+  color: #0b100d;
+  box-shadow: 0 0 10px #4ad48a;
+}
+.controls {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+.knob-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 120px;
+}
+.knob-box label {
+  font-size: 12px;
+  color: #4ad48a;
+  margin-bottom: 5px;
+  text-align: center;
+}
+.knob-box input {
+  width: 100%;
+  accent-color: #4ad48a;
+  cursor: pointer;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-top: 15px;
+}
+.btn {
+  background: #4ad48a;
+  color: #0b100d;
+  border: none;
+  padding: 10px 20px;
+  font-family: inherit;
+  font-weight: bold;
+  text-transform: uppercase;
+  border-radius: 4px;
+  cursor: pointer;
+  letter-spacing: 1px;
+}
+.btn:hover {
+  background: #5fe69e;
+}
+</style>
+</head>
+<body>
+<div class='chassis'>
+  <h1>Geiger Counter Atmospheric Pulse Synthesizer</h1>
+  
+  <div class='panel-section'>
+    <div class='panel-title'>Ionization Chamber Oscilloscope</div>
+    <canvas id='scope'></canvas>
+  </div>
+
+  <div class='panel-section'>
+    <div class='panel-title'>Geiger Tube Cascade Trigger Grid (8-Step)</div>
+    <div class='grid' id='seqGrid'></div>
+  </div>
+
+  <div class='panel-section'>
+    <div class='panel-title'>Atmospheric Decay Parameters</div>
+    <div class='controls'>
+      <div class='knob-box'>
+        <label for='tempoKnob'>Pulse Rate: <span id='valTempo'>120</span> BPM</label>
+        <input type='range' id='tempoKnob' min='60' max='200' value='120'>
+      </div>
+      <div class='knob-box'>
+        <label for='cutoffKnob'>Filter Cutoff: <span id='valCutoff'>1500</span> Hz</label>
+        <input type='range' id='cutoffKnob' min='300' max='5000' value='1500'>
+      </div>
+      <div class='knob-box'>
+        <label for='carrierKnob'>Base Voltage: <span id='valCarrier'>180</span> V</label>
+        <input type='range' id='carrierKnob' min='90' max='360' value='180'>
+      </div>
+    </div>
+  </div>
+
+  <div class='actions'>
+    <button class='btn' id='startBtn'>Energize Tube</button>
+    <button class='btn' id='resetBtn'>Purge Grid</button>
+  </div>
+</div>
+
+<script>
+function createSequenceState() {
+  return {
+    tempo: 120,
+    cutoff: 1500,
+    carrier: 180,
+    steps: [true, false, true, true, false, true, false, true]
+  };
+}
+
+function toggleStep(state, index) {
+  const newSteps = [...state.steps];
+  newSteps[index] = !newSteps[index];
+  return { ...state, steps: newSteps };
+}
+
+function getStepFrequency(carrier, index) {
+  const multipliers = [1, 1.33, 1.5, 1.8, 2, 1.6, 1.25, 1];
+  return carrier * (multipliers[index % multipliers.length]);
+}
+
+let state = createSequenceState();
+let audioCtx = null;
+let masterGain = null;
+let filterNode = null;
+let analyser = null;
+let isRunning = false;
+let timerId = null;
+let currentStep = 0;
+
+const gridEl = document.getElementById('seqGrid');
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const tempoKnob = document.getElementById('tempoKnob');
+const cutoffKnob = document.getElementById('cutoffKnob');
+const carrierKnob = document.getElementById('carrierKnob');
+
+const valTempo = document.getElementById('valTempo');
+const valCutoff = document.getElementById('valCutoff');
+const valCarrier = document.getElementById('valCarrier');
+
+const canvas = document.getElementById('scope');
+const canvasCtx = canvas.getContext('2d');
+
+function renderGrid() {
+  gridEl.innerHTML = '';
+  for (let i = 0; i < 8; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'pad' + (state.steps[i] ? ' active' : '') + (i === currentStep && isRunning ? ' current' : '');
+    btn.textContent = (i + 1);
+    btn.addEventListener('click', function() {
+      state = toggleStep(state, i);
+      renderGrid();
+    });
+    gridEl.appendChild(btn);
+  }
+}
+renderGrid();
+
+tempoKnob.addEventListener('input', function() {
+  state.tempo = parseInt(tempoKnob.value, 10);
+  valTempo.textContent = state.tempo;
+  if (isRunning) startLoop();
+});
+
+cutoffKnob.addEventListener('input', function() {
+  state.cutoff = parseInt(cutoffKnob.value, 10);
+  valCutoff.textContent = state.cutoff;
+  if (filterNode) filterNode.frequency.setValueAtTime(state.cutoff, audioCtx.currentTime);
+});
+
+carrierKnob.addEventListener('input', function() {
+  state.carrier = parseInt(carrierKnob.value, 10);
+  valCarrier.textContent = state.carrier;
+});
+
+startBtn.addEventListener('click', function() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.2;
+    
+    filterNode = audioCtx.createBiquadFilter();
+    filterNode.type = 'bandpass';
+    filterNode.frequency.value = state.cutoff;
+    filterNode.Q.value = 3;
+    
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    
+    filterNode.connect(masterGain);
+    masterGain.connect(analyser);
+    analyser.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  isRunning = !isRunning;
+  startBtn.textContent = isRunning ? 'Shut Down Tube' : 'Energize Tube';
+  if (isRunning) {
+    currentStep = 0;
+    startLoop();
+  } else {
+    clearInterval(timerId);
+    renderGrid();
+  }
+});
+
+resetBtn.addEventListener('click', function() {
+  state = createSequenceState();
+  renderGrid();
+});
+
+function startLoop() {
+  if (timerId) clearInterval(timerId);
+  const intervalMs = (60 / state.tempo) * 500;
+  timerId = setInterval(function() {
+    playStep();
+    currentStep = (currentStep + 1) % 8;
+    renderGrid();
+  }, intervalMs);
+}
+
+function playStep() {
+  if (!state.steps[currentStep]) return;
+  const osc = audioCtx.createOscillator();
+  const env = audioCtx.createGain();
+  
+  const freq = getStepFrequency(state.carrier, currentStep);
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  
+  env.gain.setValueAtTime(0, audioCtx.currentTime);
+  env.gain.linearRampToValueAtTime(0.25, audioCtx.currentTime + 0.005);
+  env.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.1);
+  
+  osc.connect(env);
+  env.connect(filterNode);
+  
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.12);
+}
+
+function drawScope() {
+  requestAnimationFrame(drawScope);
+  if (!analyser) {
+    canvasCtx.fillStyle = '#050806';
+    canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+    canvasCtx.fillStyle = '#4ad48a';
+    canvasCtx.font = '12px Courier New';
+    canvasCtx.textAlign = 'center';
+    canvasCtx.fillText('TUBE STANDBY - ENERGIZE TO COMMENCE', canvas.width / 2, canvas.height / 2);
+    return;
+  }
+  
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteTimeDomainData(dataArray);
+  
+  canvasCtx.fillStyle = '#050806';
+  canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  canvasCtx.lineWidth = 2;
+  canvasCtx.strokeStyle = '#4ad48a';
+  canvasCtx.beginPath();
+  
+  const sliceWidth = canvas.width / bufferLength;
+  let x = 0;
+  for (let i = 0; i < bufferLength; i++) {
+    const v = dataArray[i] / 128.0;
+    const y = v * (canvas.height / 2);
+    if (i === 0) {
+      canvasCtx.moveTo(x, y);
+    } else {
+      canvasCtx.lineTo(x, y);
+    }
+    x += sliceWidth;
+  }
+  canvasCtx.lineTo(canvas.width, canvas.height / 2);
+  canvasCtx.stroke();
+}
+drawScope();
+</script>
+</body>
+</html>
