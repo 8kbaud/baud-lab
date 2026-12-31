@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'/><meta name='viewport' content='width=device-width, initial-scale=1.0'/><title>Geodetic Ocean Floor Topography</title><style>body { margin: 0; background: #eef2e6; color: #232b24; font-family: ui-serif, Georgia, serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; } header { position: absolute; top: 16px; text-align: center; pointer-events: none; } h1 { font-size: 1.25rem; font-weight: normal; margin: 0; letter-spacing: 0.1em; color: #232b24; } p { font-size: 0.85rem; margin: 4px 0 0 0; color: #3f6212; letter-spacing: 0.05em; } canvas { border: 2px solid #3f6212; box-shadow: 0 10px 30px rgba(35, 43, 36, 0.15); cursor: crosshair; background: #eef2e6; } footer { position: absolute; bottom: 12px; font-size: 0.75rem; color: #c2410c; letter-spacing: 0.08em; pointer-events: none; }</style></head><body><header><h1>PLATE CXXIV — GEODETIC OCEAN FLOOR TOPOGRAPHY</h1><p>Click and drag to sculpt sea trenches &bull; Isobaric contours relax in real-time</p></header><canvas id='simCanvas' width='800' height='500'></canvas><footer>ARCHIVAL FIELD PLATE &bull; DAY 156 BAUD WORKBENCH</footer><script>const cols = 80; const rows = 50;
+let grid = new Float32Array(cols * rows);
+for (let i = 0; i < grid.length; i++) {
+  const x = (i % cols) - cols / 2;
+  const y = Math.floor(i / cols) - rows / 2;
+  grid[i] = Math.sin(x * 0.1) * Math.cos(y * 0.1) * 15;
+}
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+let isDrawing = false;
+let lastX = 0, lastY = 0;
+function getCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: Math.floor(((clientX - rect.left) / canvas.clientWidth) * cols),
+    y: Math.floor(((clientY - rect.top) / canvas.clientHeight) * rows)
+  };
+}
+canvas.addEventListener('mousedown', e => { isDrawing = true; const c = getCoords(e); lastX = c.x; lastY = c.y; });
+canvas.addEventListener('mousemove', e => {
+  if (!isDrawing) return;
+  const c = getCoords(e);
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const nx = c.x + dx;
+      const ny = c.y + dy;
+      if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) {
+        const idx = ny * cols + nx;
+        grid[idx] -= 1.5;
+      }
+    }
+  }
+});
+window.addEventListener('mouseup', () => { isDrawing = false; });
+canvas.addEventListener('touchstart', e => { isDrawing = true; const c = getCoords(e); lastX = c.x; lastY = c.y; e.preventDefault(); });
+canvas.addEventListener('touchmove', e => {
+  if (!isDrawing) return;
+  const c = getCoords(e);
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const nx = c.x + dx;
+      const ny = c.y + dy;
+      if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) {
+        const idx = ny * cols + nx;
+        grid[idx] -= 1.5;
+      }
+    }
+  }
+  e.preventDefault();
+});
+window.addEventListener('touchend', () => { isDrawing = false; });
+function step() {
+  const next = new Float32Array(cols * rows);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const idx = y * cols + x;
+      let sum = grid[idx];
+      let count = 1;
+      if (x > 0) { sum += grid[idx - 1]; count++; }
+      if (x < cols - 1) { sum += grid[idx + 1]; count++; }
+      if (y > 0) { sum += grid[idx - cols]; count++; }
+      if (y < rows - 1) { sum += grid[idx + cols]; count++; }
+      next[idx] = (sum / count) * 0.995;
+    }
+  }
+  grid = next;
+}
+function draw() {
+  step();
+  ctx.fillStyle = '#eef2e6';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const cellW = canvas.width / cols;
+  const cellH = canvas.height / rows;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#232b24';
+  const levels = [-12, -8, -4, 0, 4, 8, 12];
+  for (let lvl of levels) {
+    ctx.beginPath();
+    for (let y = 0; y < rows - 1; y++) {
+      for (let x = 0; x < cols - 1; x++) {
+        const i0 = y * cols + x;
+        const i1 = y * cols + (x + 1);
+        const i2 = (y + 1) * cols + x;
+        const v0 = grid[i0];
+        const v1 = grid[i1];
+        const v2 = grid[i2];
+        if ((v0 >= lvl && v1 < lvl) || (v0 < lvl && v1 >= lvl)) {
+          const px = (x + 0.5) * cellW;
+          const py = y * cellH;
+          ctx.moveTo(px, py);
+          ctx.lineTo(px, py + cellH);
+        }
+        if ((v0 >= lvl && v2 < lvl) || (v0 < lvl && v2 >= lvl)) {
+          const px = x * cellW;
+          const py = (y + 0.5) * cellH;
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + cellW, py);
+        }
+      }
+    }
+    if (lvl === 0) {
+      ctx.strokeStyle = '#c2410c';
+      ctx.lineWidth = 1.5;
+    } else {
+      ctx.strokeStyle = '#232b24';
+      ctx.lineWidth = 0.75;
+    }
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#3f6212';
+  ctx.font = '10px monospace';
+  ctx.fillText('FIG. 1 — ISOBAK_RELAX_v2', 16, 24);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);</script></body></html>
