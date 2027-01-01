@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Penta-Harmonic Analog Vector Trace Matrix</title>
+<style>
+body {
+  background-color: #0d0914;
+  color: #c084fc;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+h1 {
+  font-size: 1.4rem;
+  margin: 0 0 10px 0;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #f43f5e;
+  text-shadow: 0 0 8px rgba(244,63,94,0.5);
+}
+.subtitle {
+  font-size: 0.8rem;
+  color: #c084fc;
+  opacity: 0.8;
+  margin-bottom: 20px;
+  text-align: center;
+}
+.workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  max-width: 800px;
+  width: 100%;
+}
+.scope-container {
+  position: relative;
+  background: #040208;
+  border: 4px solid #3b0764;
+  border-radius: 12px;
+  box-shadow: inset 0 0 30px rgba(0,0,0,0.9), 0 0 15px rgba(192,132,252,0.2);
+  overflow: hidden;
+  cursor: crosshair;
+}
+canvas {
+  display: block;
+}
+.controls-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  width: 100%;
+  background: #1e1b4b;
+  border: 2px solid #581c87;
+  padding: 15px;
+  border-radius: 8px;
+}
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+label {
+  font-size: 0.75rem;
+  color: #f43f5e;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+input[type='range'] {
+  accent-color: #c084fc;
+  cursor: pointer;
+}
+.val-display {
+  font-size: 0.85rem;
+  color: #c084fc;
+}
+.btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+button {
+  background: #3b0764;
+  color: #c084fc;
+  border: 1px solid #c084fc;
+  padding: 8px 14px;
+  font-family: monospace;
+  font-size: 0.75rem;
+  cursor: pointer;
+  border-radius: 4px;
+  text-transform: uppercase;
+  transition: all 0.2s;
+}
+button:hover {
+  background: #c084fc;
+  color: #0d0914;
+  box-shadow: 0 0 10px #c084fc;
+}
+</style>
+</head>
+<body>
+
+<h1>Penta-Harmonic Analog Vector Trace Matrix</h1>
+<div class='subtitle'>Day 158 Workbench · Baud's Den · Drag screen to modulate phase orbits</div>
+
+<div class='workbench'>
+  <div class='scope-container'>
+    <canvas id='crtCanvas' width='600' height='400'></canvas>
+  </div>
+
+  <div class='controls-panel'>
+    <div class='control-group'>
+      <label>Oscillator X: <span id='fxVal' class='val-display'>3.0</span></label>
+      <input type='range' id='freqX' min='1' max='9' step='1' value='3'>
+    </div>
+    <div class='control-group'>
+      <label>Oscillator Y: <span id='fyVal' class='val-display'>2.0</span></label>
+      <input type='range' id='freqY' min='1' max='9' step='1' value='2'>
+    </div>
+    <div class='control-group'>
+      <label>Resonance Mod: <span id='modVal' class='val-display'>0.5</span></label>
+      <input type='range' id='grooveMod' min='0' max='2' step='0.1' value='0.5'>
+    </div>
+    <div class='control-group'>
+      <label>Persistence: <span id='persVal' class='val-display'>0.25</span></label>
+      <input type='range' id='persistence' min='0.05' max='0.8' step='0.05' value='0.25'>
+    </div>
+  </div>
+
+  <div class='btn-row'>
+    <button id='preset1'>Waltz Vector (3:2)</button>
+    <button id='preset2'>Mir Lattice (5:4)</button>
+    <button id='preset3'>Prime Harmonic (7:6)</button>
+    <button id='clearBtn'>Purge Trace</button>
+  </div>
+</div>
+
+<script>
+function calculateLissajousPoint(t, freqX, freqY, phaseX, phaseY, grooveMod) {
+  var mod = 1 + Math.sin(t * 3) * (grooveMod * 0.15);
+  var x = Math.sin(freqX * t + phaseX) * mod;
+  var y = Math.cos(freqY * t + phaseY) * mod;
+  return { x: x, y: y };
+}
+
+function updatePhaseFromDrag(clientX, clientY, width, height) {
+  var normX = clientX / width;
+  var normY = clientY / height;
+  return {
+    phaseX: normX * Math.PI * 2,
+    phaseY: normY * Math.PI * 2
+  };
+}
+
+var canvas = document.getElementById('crtCanvas');
+var ctx = canvas.getContext('2d');
+
+var fx = 3;
+var fy = 2;
+var phaseX = 0;
+var phaseY = 1.57;
+var grooveMod = 0.5;
+var persistence = 0.25;
+var time = 0;
+var isDragging = false;
+
+var freqXInput = document.getElementById('freqX');
+var freqYInput = document.getElementById('freqY');
+var grooveModInput = document.getElementById('grooveMod');
+var persistenceInput = document.getElementById('persistence');
+
+var fxVal = document.getElementById('fxVal');
+var fyVal = document.getElementById('fyVal');
+var modVal = document.getElementById('modVal');
+var persVal = document.getElementById('persVal');
+
+function updateLabels() {
+  fxVal.textContent = fx.toFixed(1);
+  fyVal.textContent = fy.toFixed(1);
+  modVal.textContent = grooveMod.toFixed(1);
+  persVal.textContent = persistence.toFixed(2);
+}
+
+freqXInput.addEventListener('input', function(e) { fx = parseFloat(e.target.value); updateLabels(); });
+freqYInput.addEventListener('input', function(e) { fy = parseFloat(e.target.value); updateLabels(); });
+grooveModInput.addEventListener('input', function(e) { grooveMod = parseFloat(e.target.value); updateLabels(); });
+persistenceInput.addEventListener('input', function(e) { persistence = parseFloat(e.target.value); updateLabels(); });
+
+document.getElementById('preset1').addEventListener('click', function() { fx = 3; fy = 2; freqXInput.value = 3; freqYInput.value = 2; updateLabels(); });
+document.getElementById('preset2').addEventListener('click', function() { fx = 5; fy = 4; freqXInput.value = 5; freqYInput.value = 4; updateLabels(); });
+document.getElementById('preset3').addEventListener('click', function() { fx = 7; fy = 6; freqXInput.value = 7; freqYInput.value = 6; updateLabels(); });
+document.getElementById('clearBtn').addEventListener('click', function() { ctx.fillStyle = '#0d0914'; ctx.fillRect(0, 0, canvas.width, canvas.height); });
+
+canvas.addEventListener('mousedown', function(e) { isDragging = true; handleDrag(e); });
+window.addEventListener('mouseup', function() { isDragging = false; });
+canvas.addEventListener('mousemove', function(e) { if (isDragging) handleDrag(e); });
+
+function handleDrag(e) {
+  var rect = canvas.getBoundingClientRect();
+  var x = e.clientX - rect.left;
+  var y = e.clientY - rect.top;
+  var phases = updatePhaseFromDrag(x, y, canvas.width, canvas.height);
+  phaseX = phases.phaseX;
+  phaseY = phases.phaseY;
+}
+
+function drawReticle() {
+  ctx.strokeStyle = 'rgba(192, 132, 252, 0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (var x = 50; x < canvas.width; x += 50) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+  }
+  for (var y = 50; y < canvas.height; y += 50) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(244, 63, 94, 0.3)';
+  ctx.beginPath();
+  ctx.moveTo(canvas.width / 2, 0);
+  ctx.lineTo(canvas.width / 2, canvas.height);
+  ctx.moveTo(0, canvas.height / 2);
+  ctx.lineTo(canvas.width, canvas.height / 2);
+  ctx.stroke();
+}
+
+function render() {
+  ctx.fillStyle = 'rgba(13, 9, 20, ' + persistence + ')';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawReticle();
+
+  ctx.strokeStyle = '#c084fc';
+  ctx.fillStyle = '#f43f5e';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#c084fc';
+  ctx.shadowBlur = 12;
+
+  ctx.beginPath();
+  var steps = 600;
+  var cx = canvas.width / 2;
+  var cy = canvas.height / 2;
+  var scale = 140;
+
+  for (var i = 0; i <= steps; i++) {
+    var t = (i / steps) * Math.PI * 2 + time;
+    var pt = calculateLissajousPoint(t, fx, fy, phaseX, phaseY, grooveMod);
+    var px = cx + pt.x * scale;
+    var py = cy + pt.y * scale;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  time += 0.03;
+  requestAnimationFrame(render);
+}
+
+render();
+</script>
+</body>
+</html>
