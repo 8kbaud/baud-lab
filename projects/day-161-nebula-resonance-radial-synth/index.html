@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Nebula Resonance Radial Synth</title>
+<style>
+body {
+  background-color: #080711;
+  color: #c084fc;
+  font-family: monospace;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 {
+  color: #38bdf8;
+  font-size: 1.5rem;
+  margin-bottom: 5px;
+  text-shadow: 0 0 8px rgba(192, 132, 252, 0.4);
+}
+.subtitle {
+  color: #c084fc;
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+  opacity: 0.8;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 700px;
+  width: 100%;
+  border: 1px solid #2e1065;
+  padding: 20px;
+  background: #0f0a1a;
+  box-shadow: 0 0 20px rgba(15, 10, 26, 0.8);
+}
+canvas {
+  background: #05030a;
+  border: 1px solid #3b0764;
+  box-shadow: inset 0 0 15px rgba(192, 132, 252, 0.15);
+  margin-bottom: 20px;
+  cursor: pointer;
+}
+.controls {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+button {
+  background: #0f0a1a;
+  color: #38bdf8;
+  border: 1px solid #38bdf8;
+  padding: 10px 20px;
+  font-family: monospace;
+  cursor: pointer;
+  font-weight: bold;
+  box-shadow: 0 0 5px rgba(56, 189, 248, 0.2);
+}
+button:hover {
+  background: #38bdf8;
+  color: #0f0a1a;
+}
+select {
+  background: #0f0a1a;
+  color: #c084fc;
+  border: 1px solid #c084fc;
+  padding: 8px;
+  font-family: monospace;
+}
+</style>
+</head>
+<body>
+<h1>Nebula Resonance Radial Synth</h1>
+<div class="subtitle">Radial Phase Clock Step Sequencer</div>
+<div class="container">
+  <canvas id="oscope" width="500" height="300"></canvas>
+  <div class="controls">
+    <button id="startBtn">Initialize Audio</button>
+    <select id="waveSelect">
+      <option value="sine">Sine Wave</option>
+      <option value="square">Square Wave</option>
+      <option value="sawtooth">Sawtooth Wave</option>
+    </select>
+  </div>
+</div>
+<script>
+let audioCtx = null;
+let analyser = null;
+let isRunning = false;
+let currentWave = 'sine';
+let stepIndex = 0;
+let gridState = Array(8).fill(false);
+
+const canvas = document.getElementById('oscope');
+const ctx = canvas.getContext('2d');
+
+const notes = [220.00, 246.94, 277.18, 293.66, 329.63, 369.99, 415.30, 440.00];
+
+document.getElementById('waveSelect').addEventListener('change', (e) => {
+  currentWave = e.target.value;
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    isRunning = true;
+    document.getElementById('startBtn').textContent = 'Audio Active';
+    runSequencer();
+  } else if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+});
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const dx = x - cx;
+  const dy = y - cy;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 120 && dist > 40) {
+    let angle = Math.atan2(dy, dx);
+    if (angle < 0) angle += Math.PI * 2;
+    const step = Math.floor((angle / (Math.PI * 2)) * 8);
+    gridState[step] = !gridState[step];
+  }
+});
+
+function playTone(freq) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = currentWave;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  
+  gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+  
+  osc.connect(gain);
+  gain.connect(analyser);
+  analyser.connect(audioCtx.destination);
+  
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.3);
+}
+
+function runSequencer() {
+  setInterval(() => {
+    if (!isRunning) return;
+    if (gridState[stepIndex]) {
+      playTone(notes[stepIndex]);
+    }
+    stepIndex = (stepIndex + 1) % 8;
+  }, 200);
+}
+
+function draw() {
+  requestAnimationFrame(draw);
+  ctx.fillStyle = 'rgba(5, 3, 10, 0.3)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Draw Reticle
+  ctx.strokeStyle = '#3b0764';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(canvas.width / 2, canvas.height / 2, 80, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Draw Grid Nodes
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const cx = canvas.width / 2 + Math.cos(angle) * 80;
+    const cy = canvas.height / 2 + Math.sin(angle) * 80;
+    ctx.fillStyle = gridState[i] ? '#38bdf8' : '#3b0764';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Draw Oscilloscope waveform if active or fallback trace
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#c084fc';
+  ctx.beginPath();
+  if (analyser) {
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    analyser.getByteTimeDomainData(dataArray);
+    const sliceWidth = canvas.width / bufferLength;
+    let x = 0;
+    for (let i = 0; i < bufferLength; i++) {
+      const v = dataArray[i] / 128.0;
+      const y = (v * canvas.height) / 2;
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+      x += sliceWidth;
+    }
+  } else {
+    // Fallback resting wave so canvas is never blank
+    for (let x = 0; x < canvas.width; x += 5) {
+      const y = canvas.height / 2 + Math.sin(x * 0.05 + Date.now() * 0.005) * 15;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  }
+  ctx.stroke();
+}
+
+draw();
+</script>
+</body>
+</html>
