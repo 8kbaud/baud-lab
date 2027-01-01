@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clockwork Orrery Gravitational Resonance Matrix</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0c0b10;
+      color: #e2d9c2;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      color: #d4af37;
+      margin: 0 0 4px 0;
+      letter-spacing: 2px;
+    }
+    p {
+      font-size: 0.85rem;
+      color: #a89f8a;
+      margin: 0;
+    }
+    #workbench {
+      background: #121018;
+      border: 4px solid #d4af37;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 20px rgba(0,0,0,0.9);
+      cursor: pointer;
+    }
+    .controls {
+      margin-top: 10px;
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      background: #1b1724;
+      padding: 8px 16px;
+      border: 2px solid #d4af37;
+      border-radius: 4px;
+    }
+    button {
+      background: #d4af37;
+      color: #0c0b10;
+      border: none;
+      padding: 6px 12px;
+      font-weight: bold;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button:hover {
+      background: #e6c55d;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CLOCKWORK ORRERY GRAVITATIONAL RESONANCE MATRIX</h1>
+    <p>Adjust harmonic dial &bull; Observe orbital resonance and celestial mechanics</p>
+  </header>
+
+  <canvas id="workbench" width="720" height="440"></canvas>
+
+  <div class="controls">
+    <label>Harmonic Factor: <span id="harmVal">1.5</span></label>
+    <input type="range" id="harmSlider" min="0.5" max="3.0" step="0.1" value="1.5">
+    <button id="resetBtn">Reset View</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('workbench');
+    const ctx = canvas.getContext('2d');
+    const harmSlider = document.getElementById('harmSlider');
+    const harmVal = document.getElementById('harmVal');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let harmonicFactor = parseFloat(harmSlider.value);
+    let time = 0;
+
+    let planets = [
+      { name: 'Mercurial Gear', distance: 60, speed: 0.03, radius: 8, color: '#b0a8b9' },
+      { name: 'Venerian Brass', distance: 110, speed: 0.02, radius: 12, color: '#d4af37' },
+      { name: 'Tellurian Clock', distance: 170, speed: 0.012, radius: 14, color: '#4a90e2' },
+      { name: 'Martian Iron', distance: 230, speed: 0.008, radius: 10, color: '#e06d53' }
+    ];
+
+    harmSlider.addEventListener('input', (e) => {
+      harmonicFactor = parseFloat(e.target.value);
+      harmVal.textContent = harmonicFactor.toFixed(1);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      time = 0;
+    });
+
+    function drawOrrery() {
+      ctx.fillStyle = '#121018';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      // Draw Sun Core
+      ctx.save();
+      ctx.shadowColor = '#d4af37';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#f39c12';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Draw Orbits
+      for (let p of planets) {
+        ctx.strokeStyle = '#2d2638';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, p.distance, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Draw Planets and Gears
+      for (let p of planets) {
+        const angle = time * p.speed * harmonicFactor;
+        const x = cx + Math.cos(angle) * p.distance;
+        const y = cy + Math.sin(angle) * p.distance;
+
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(x, y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#0c0b10';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Label
+        ctx.fillStyle = '#e2d9c2';
+        ctx.font = '10px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.name, x, y - p.radius - 6);
+      }
+
+      time += 1;
+
+      // HUD Stats
+      ctx.fillStyle = '#e2d9c2';
+      ctx.font = '12px Courier New';
+      ctx.textAlign = 'left';
+      ctx.fillText('Resonance Matrix: ' + (harmonicFactor * 42.8).toFixed(2) + ' MHz', 20, 30);
+      ctx.fillText('Clockwork Stability: ' + (100 - Math.abs(harmonicFactor - 1.5) * 15).toFixed(1) + '%', 20, 50);
+    }
+
+    function loop() {
+      drawOrrery();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
