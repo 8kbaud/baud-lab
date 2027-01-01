@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Vectrex Archival Fluidity</title>
+<style>
+  :root {
+    --paper: #f5efe2;
+    --carbon: #1a1917;
+    --vermilion: #d94f30;
+    --cobalt: #2553a1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #f5efe2;
+    font-family: 'Courier New', Courier, monospace;
+    color: #1a1917;
+  }
+  #app-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 12px 24px;
+    border-bottom: 2px solid #1a1917;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f5efe2;
+    z-index: 10;
+  }
+  h1 {
+    font-size: 1.1rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  .meta {
+    font-size: 0.85rem;
+    opacity: 0.75;
+  }
+  canvas {
+    display: block;
+    flex: 1;
+    cursor: crosshair;
+    background: #f5efe2;
+  }
+  .toolbar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #f5efe2;
+    border: 2px solid #1a1917;
+    padding: 8px 16px;
+    display: flex;
+    gap: 16px;
+    z-index: 10;
+    box-shadow: 4px 4px 0px #1a1917;
+  }
+  button {
+    background: #1a1917;
+    color: #f5efe2;
+    border: none;
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  button:hover {
+    background: #d94f30;
+  }
+</style>
+</head>
+<body>
+<div id='app-container'>
+  <header>
+    <h1>Vectrex Archival Fluidity &mdash; Op. 82</h1>
+    <div class='meta'>Day 161 &bull; Vector Flow Simulation</div>
+  </header>
+  <canvas id='canvas'></canvas>
+  <div class='toolbar'>
+    <button id='btn-pause'>Pause / Resume</button>
+    <button id='btn-clear'>Clear Tracers</button>
+    <button id='btn-accent'>Toggle Cobalt</button>
+  </div>
+</div>
+<script>
+  function createCounterpointState(width, height) {
+    return {
+      width: width || 800,
+      height: height || 600,
+      time: 0,
+      voices: [
+        { freq: 0.008, speed: 1.2, amplitude: 55, phase: 0.0, color: '#1a1917', width: 2 },
+        { freq: 0.012, speed: 1.5, amplitude: 40, phase: 1.5, color: '#d94f30', width: 1.5 },
+        { freq: 0.005, speed: 0.8, amplitude: 80, phase: 3.0, color: '#1a1917', width: 1 },
+        { freq: 0.015, speed: 2.0, amplitude: 30, phase: 4.5, color: '#2553a1', width: 1.5 }
+      ],
+      particles: []
+    };
+  }
+
+  function updateStep(state) {
+    var nextTime = state.time + 0.03;
+    var updatedParticles = [];
+    
+    for (var i = 0; i < state.particles.length; i++) {
+      var p = state.particles[i];
+      var nextX = p.x + p.vx;
+      var nextY = p.y + p.vy;
+      var nextLife = p.life - 1;
+      if (nextLife > 0) {
+        updatedParticles.push({
+          x: nextX,
+          y: nextY,
+          vx: p.vx,
+          vy: p.vy,
+          radius: p.radius,
+          life: nextLife,
+          color: p.color
+        });
+      }
+    }
+
+    return {
+      width: state.width,
+      height: state.height,
+      time: nextTime,
+      voices: state.voices,
+      particles: updatedParticles
+    };
+  }
+
+  function spawnParticle(state, x, y, color) {
+    var angle = Math.random() * Math.PI * 2;
+    var speed = Math.random() * 2 + 0.5;
+    var newParticle = {
+      x: x,
+      y: y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: Math.random() * 4 + 2,
+      life: 120,
+      color: color || '#d94f30'
+    };
+
+    var newParticles = state.particles.slice();
+    newParticles.push(newParticle);
+
+    return {
+      width: state.width,
+      height: state.height,
+      time: state.time,
+      voices: state.voices,
+      particles: newParticles
+    };
+  }
+
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  
+  var state = createCounterpointState(window.innerWidth, window.innerHeight);
+  var isRunning = true;
+  var useCobalt = false;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight - 50;
+    state.width = canvas.width;
+    state.height = canvas.height;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var isDragging = false;
+
+  canvas.addEventListener('pointerdown', function(e) {
+    isDragging = true;
+    state = spawnParticle(state, e.clientX, e.clientY, useCobalt ? '#2553a1' : '#d94f30');
+  });
+
+  canvas.addEventListener('pointermove', function(e) {
+    if (!isDragging) return;
+    state = spawnParticle(state, e.clientX, e.clientY, useCobalt ? '#2553a1' : '#d94f30');
+  });
+
+  window.addEventListener('pointerup', function() {
+    isDragging = false;
+  });
+
+  document.getElementById('btn-pause').addEventListener('click', function() {
+    isRunning = !isRunning;
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', function() {
+    state = {
+      width: state.width,
+      height: state.height,
+      time: state.time,
+      voices: state.voices,
+      particles: []
+    };
+  });
+
+  document.getElementById('btn-accent').addEventListener('click', function() {
+    useCobalt = !useCobalt;
+    document.getElementById('btn-accent').style.background = useCobalt ? '#2553a1' : '#1a1917';
+  });
+
+  function render() {
+    if (isRunning) {
+      state = updateStep(state);
+    }
+
+    ctx.fillStyle = '#f5efe2';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = 'rgba(26, 25, 23, 0.08)';
+    ctx.lineWidth = 1;
+    for (var x = 0; x < canvas.width; x += 60) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+    for (var y = 0; y < canvas.height; y += 60) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
+
+    var voices = state.voices;
+    for (var v = 0; v < voices.length; v++) {
+      var voice = voices[v];
+      ctx.beginPath();
+      ctx.strokeStyle = voice.color;
+      ctx.lineWidth = voice.width;
+      
+      for (var px = 0; px < canvas.width; px += 4) {
+        var py = canvas.height * 0.5 + Math.sin(px * voice.freq + state.time * voice.speed + voice.phase) * voice.amplitude;
+        py += Math.cos(px * 0.01 - state.time * 0.5) * 15;
+        if (px === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+    }
+
+    var particles = state.particles;
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius * 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+</script>
+</body>
+</html>
