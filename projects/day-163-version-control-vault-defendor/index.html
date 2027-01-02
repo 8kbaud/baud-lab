@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Version Control Vault Defendor</title>
+<style>
+  body { background: #030805; color: #4ade80; font-family: monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
+  .crt-frame { border: 2px solid #166534; border-radius: 12px; padding: 16px; background: #05110a; box-shadow: 0 0 30px rgba(74, 222, 128, 0.15), inset 0 0 20px rgba(5, 17, 10, 0.9); position: relative; }
+  canvas { display: block; border: 1px dashed #15803d; background: #020804; cursor: crosshair; }
+  .ui-bar { display: flex; justify-content: space-between; width: 700px; margin-bottom: 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: #4ade80; }
+  .amber { color: #fbbf24; }
+  button { background: #052e16; color: #4ade80; border: 1px solid #22c55e; padding: 8px 16px; font-family: monospace; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }
+  button:hover { background: #166534; color: #fff; }
+</style>
+</head>
+<body>
+<div class='crt-frame'>
+  <div class='ui-bar'>
+    <span>STATUS: <span id='statusVal' class='amber'>VAULT ACTIVE</span></span>
+    <span>SCORE: <span id='scoreVal' class='amber'>0</span></span>
+    <span>BUFFER: <span id='healthVal' class='amber'>100</span>%</span>
+    <button id='restartBtn'>RESTART</button>
+  </div>
+  <canvas id='gameCanvas' width='700' height='400'></canvas>
+</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreVal = document.getElementById('scoreVal');
+const healthVal = document.getElementById('healthVal');
+const statusVal = document.getElementById('statusVal');
+const restartBtn = document.getElementById('restartBtn');
+
+let state = {
+  score: 0,
+  health: 100,
+  playerX: 60,
+  playerY: 200,
+  bundles: [],
+  projectiles: [],
+  gameOver: false
+};
+
+let keys = { ArrowUp: false, ArrowDown: false, Space: false };
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp') keys.ArrowUp = true;
+  if (e.key === 'ArrowDown') keys.ArrowDown = true;
+  if (e.code === 'Space') { keys.Space = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (e.key === 'ArrowUp') keys.ArrowUp = false;
+  if (e.key === 'ArrowDown') keys.ArrowDown = false;
+  if (e.code === 'Space') keys.Space = false;
+});
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  state.playerY = e.clientY - rect.top;
+});
+
+canvas.addEventListener('click', () => {
+  state.projectiles.push({ x: 60, y: state.playerY, radius: 4, speed: 6 });
+});
+
+restartBtn.addEventListener('click', () => {
+  state = {
+    score: 0,
+    health: 100,
+    playerX: 60,
+    playerY: 200,
+    bundles: [],
+    projectiles: [],
+    gameOver: false
+  };
+});
+
+let spawnTimer = 0;
+function loop() {
+  if (!state.gameOver) {
+    if (keys.ArrowUp) state.playerY = Math.max(20, state.playerY - 4);
+    if (keys.ArrowDown) state.playerY = Math.min(380, state.playerY + 4);
+    if (Math.random() < 0.05 && keys.Space) {
+      state.projectiles.push({ x: 60, y: state.playerY, radius: 4, speed: 6 });
+    }
+
+    spawnTimer++;
+    if (spawnTimer > 60) {
+      spawnTimer = 0;
+      const isCorrupt = Math.random() < 0.25;
+      state.bundles.push({
+        x: 700,
+        y: Math.random() * 340 + 30,
+        radius: 14,
+        speed: Math.random() * 1.5 + 1,
+        type: isCorrupt ? 'corrupt' : 'valid',
+        label: isCorrupt ? 'ERR.bundle' : 'git.bundle'
+      });
+    }
+
+    state.projectiles.forEach(p => p.x += p.speed);
+    state.projectiles = state.projectiles.filter(p => p.x < 720);
+
+    state.bundles.forEach(b => b.x -= b.speed);
+
+    let survivingBundles = [];
+    for (let b of state.bundles) {
+      let hit = false;
+      for (let p of state.projectiles) {
+        let dx = b.x - p.x;
+        let dy = b.y - p.y;
+        if (Math.sqrt(dx * dx + dy * dy) < b.radius + p.radius) {
+          hit = true;
+          if (b.type === 'corrupt') {
+            state.health -= 25;
+          } else {
+            state.score += 150;
+          }
+          break;
+        }
+      }
+      if (hit) continue;
+
+      if (b.x < 0) {
+        if (b.type === 'valid') {
+          state.health -= 10;
+        }
+      } else {
+        survivingBundles.push(b);
+      }
+    }
+    state.bundles = survivingBundles;
+
+    if (state.health <= 0) {
+      state.health = 0;
+      state.gameOver = true;
+    }
+  }
+
+  ctx.fillStyle = '#020804';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = 'rgba(74, 222, 128, 0.1)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.moveTo(0, y); ctx.lineTo(canvas.width, y);
+  }
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(60, state.playerY, 12, 0, Math.PI * 2);
+  ctx.moveTo(45, state.playerY);
+  ctx.lineTo(75, state.playerY);
+  ctx.moveTo(60, state.playerY - 15);
+  ctx.lineTo(60, state.playerY + 15);
+  ctx.stroke();
+
+  ctx.fillStyle = '#fbbf24';
+  state.projectiles.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  state.bundles.forEach(b => {
+    ctx.strokeStyle = b.type === 'corrupt' ? '#ef4444' : '#fbbf24';
+    ctx.fillStyle = b.type === 'corrupt' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(251, 191, 36, 0.2)';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = b.type === 'corrupt' ? '#ef4444' : '#fbbf24';
+    ctx.font = '10px monospace';
+    ctx.fillText(b.label, b.x - 24, b.y - 18);
+  });
+
+  scoreVal.textContent = state.score;
+  healthVal.textContent = state.health;
+  statusVal.textContent = state.gameOver ? 'BUFFER OVERFLOW' : 'VAULT ACTIVE';
+
+  if (state.gameOver) {
+    ctx.fillStyle = 'rgba(5, 17, 10, 0.85)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ef4444';
+    ctx.font = '24px monospace';
+    ctx.fillText('REPOSITORY CORRUPT - GAME OVER', 120, 200);
+    ctx.fillStyle = '#4ade80';
+    ctx.font = '14px monospace';
+    ctx.fillText('PRESS RESTART TO REBOOT VAULT', 180, 230);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
